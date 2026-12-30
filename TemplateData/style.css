@@ -29,7 +29,7 @@ body {
   text-transform: uppercase;
   user-select: none;
 }
-canvas,
+body > canvas,
 main,
 body {
   position: fixed;
@@ -630,5 +630,243 @@ h2 {
   }
   h2 {
     font-size: 20px;
+  }
+}
+
+#language {
+  font:
+    16px Barlow,
+    Sinhala,
+    sans-serif;
+  height: 44px;
+  padding: 0 10px;
+  letter-spacing: 0.04em;
+}
+:lang(si) :is(h2, label, p, .location, #language) {
+  font-family: Sinhala, sans-serif;
+}
+#actions span:lang(en),
+.mode:lang(en) {
+  font-family: Barlow, sans-serif;
+  text-transform: uppercase;
+  font-size: 1.1em;
+  letter-spacing: 0.08em;
+}
+dialog[data-panel="inventory"] {
+  width: min(1220px, 95vw);
+  max-height: 96vh;
+  background: #0f1716bd;
+  padding: 14px 18px 18px;
+  border: 1px solid #c1c5b240;
+  letter-spacing: 0.035em;
+}
+dialog[data-panel="inventory"]::backdrop {
+  background: #07120e4a;
+  backdrop-filter: blur(2px);
+}
+dialog[data-panel="inventory"] h2 {
+  font-size: 23px;
+}
+dialog[data-panel="inventory"] #back {
+  width: 34px;
+  height: 34px;
+}
+dialog[data-panel="inventory"] #body {
+  display: grid;
+  grid-template-columns: 23fr 28fr 49fr;
+  margin-top: 12px;
+  gap: 12px;
+  font:
+    16px Barlow,
+    Sinhala,
+    sans-serif;
+}
+#body section {
+  display: flex;
+  flex-direction: column;
+  background: #17201eb8;
+  min-width: 0;
+  gap: 5px;
+}
+#body h3 {
+  margin: 0;
+  font:
+    17px Barlow,
+    Sinhala,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+  padding: 9px 13px;
+  background: #0b100fe0;
+  border-bottom: 1px solid #ffffff33;
+}
+.operator {
+  background: radial-gradient(
+    ellipse at center,
+    #b5c4aa61,
+    #19221f88
+  ) !important;
+}
+.operator canvas {
+  width: 100%;
+  height: clamp(250px, 49vh, 520px);
+  object-fit: contain;
+  margin: auto;
+}
+.burden {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 11px;
+  justify-content: space-between;
+  background: #060e0cd6;
+  padding: 14px;
+}
+.burden progress {
+  height: 10px;
+}
+.groundList {
+  overflow: auto;
+  max-height: 50vh;
+}
+#body .groundList button {
+  height: auto;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  padding: 12px;
+  text-align: left;
+}
+.take canvas {
+  grid-column: 1/-1;
+  max-width: 100%;
+  height: 40px;
+  object-fit: contain;
+  margin: auto;
+}
+.take small {
+  grid-column: 1/-1;
+}
+#body .hint,
+#body .groundList p {
+  padding: 15px;
+  font:
+    14px/1.45 Barlow,
+    Sinhala,
+    sans-serif;
+}
+.hint {
+  margin-top: auto;
+  border-top: 1px solid #ffffff26;
+}
+.slot {
+  background: #ffffff0d;
+  display: flex;
+  align-items: stretch;
+  min-height: clamp(56px, 9.7vh, 98px);
+  border-left: 3px solid transparent;
+}
+.slot.equipped {
+  border-color: var(--gold);
+  background: #c2a04528;
+}
+#body .slot button {
+  height: auto;
+  text-align: left;
+  border-color: transparent;
+  padding: 7px 10px;
+  background: none;
+}
+#body .slot button:not(:disabled):hover,
+#body .slot button:focus-visible {
+  background: #faf6dc1c;
+}
+#body button:disabled {
+  cursor: default;
+  color: #abaea5;
+}
+#body .equip {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.equip small,
+.take small {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #eaba5d;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+.equip b,
+.take b {
+  font-weight: normal;
+}
+.equip span {
+  font: 12px/1.6 Plex;
+  white-space: pre;
+  text-align: right;
+}
+.equip canvas {
+  width: 40%;
+  min-width: 0;
+  height: clamp(39px, 7.6vh, 79px);
+  object-fit: contain;
+}
+#body button.discard {
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  color: #d4d6ca;
+  border-left: 1px solid #ffffff1a;
+}
+#body .take:disabled small {
+  color: #e7a993;
+}
+@media (max-width: 860px) {
+  dialog[data-panel="inventory"] #body {
+    grid-template-columns: 1fr 2fr;
+  }
+  #body .operator {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .operator canvas {
+    display: none;
+  }
+  #body .equip canvas {
+    width: 25%;
+  }
+  #body .equip b {
+    font-size: 13px;
+  }
+}
+@media (max-width: 570px) {
+  dialog[data-panel="inventory"] #body {
+    display: flex;
+    flex-direction: column;
+  }
+  .operator {
+    order: -1;
+  }
+  .groundList {
+    max-height: 130px;
+  }
+  #language {
+    width: 80px;
+    font-size: 13px;
+  }
+}
+
+#body canvas {
+  position: static;
+  pointer-events: none;
+  display: block;
+}
+@media (max-width: 860px) {
+  #body .operator canvas {
+    display: none;
   }
 }

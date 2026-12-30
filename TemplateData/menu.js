@@ -1,3 +1,4 @@
+import { inventory } from "./pack.js";
 import { menuMusic } from "./theme.js";
 const $ = (id) => document.getElementById(id),
   dialog = document.querySelector("dialog"),
@@ -30,6 +31,8 @@ const defaults = {
   slot5: "Digit5",
   slot6: "Digit6",
   inventory: "Tab",
+  map: "KeyM",
+  perspective: "KeyV",
   pause: "Escape",
 };
 const labels = {
@@ -37,10 +40,12 @@ const labels = {
   use: "Interact / Pick up",
   mode: "Fire mode",
   shoulder: "Swap shoulder",
-  slot1: "Type 56-1",
-  slot2: "Type 56-2",
-  slot3: "PKMG",
-  slot4: "RPG",
+  slot1: "Primary",
+  map: "Tactical map",
+  perspective: "First / third person",
+  slot2: "Secondary",
+  slot3: "Field knife",
+  slot4: "Launcher",
   slot5: "Claymore",
   slot6: "Hand grenade",
 };
@@ -60,6 +65,7 @@ function write(key, value) {
   }
 }
 const cfg = {
+  lang: "en",
   quality: 1,
   music: 0.5,
   bloom: true,
@@ -72,7 +78,75 @@ const cfg = {
   fps: true,
   ...load("cfg"),
 };
-cfg.keys = { ...defaults, ...cfg.keys };
+const storedKeys = cfg.keys || {};
+cfg.keys = { ...defaults, ...storedKeys };
+for (const name of ["map", "perspective"]) {
+  if (storedKeys[name]) continue;
+  const conflict = Object.keys(storedKeys).find(
+    (k) => storedKeys[k] === defaults[name],
+  );
+  if (conflict)
+    cfg.keys[name] = [defaults[conflict], "KeyN", "KeyP", "KeyJ"].find(
+      (k) => k && !Object.values(cfg.keys).includes(k),
+    );
+}
+function language() {
+  const si = cfg.lang === "si";
+  document.documentElement.lang = cfg.lang;
+  $("language").value = cfg.lang;
+  for (const [selector, en, sinhala] of [
+    ["#play span", "Play Now", "ක්‍රීඩා කරන්න"],
+    ["#controls span", "Controls", "පාලනය"],
+    ["#settings span", "Settings", "සැකසුම්"],
+    [".mode", "Single Player", "තනි ක්‍රීඩක"],
+  ]) {
+    const el = document.querySelector(selector);
+    el.textContent = si ? sinhala : en;
+    el.lang = cfg.lang;
+  }
+  const loc = document.querySelector(".location");
+  loc.querySelector("svg").nextSibling.textContent = si
+    ? "මධ්‍යම කඳුකරය "
+    : "Central Highlands ";
+  loc.lastChild.textContent = si ? " ශ්‍රී ලංකාව" : " Sri Lanka";
+}
+$("language").onchange = (e) => {
+  cfg.lang = e.target.value;
+  write("cfg", cfg);
+  language();
+};
+language();
+const siLabels = {
+  forward: "ඉදිරියට",
+  back: "පසුපසට",
+  left: "වමට",
+  right: "දකුණට",
+  sprint: "වේගයෙන් දුවන්න",
+  walk: "ඇවිදින්න",
+  jump: "පනින්න",
+  crouch: "නැමෙන්න",
+  prone: "බිම වැතිරෙන්න",
+  fire: "වෙඩි තබන්න",
+  aim: "ඉලක්ක කරන්න",
+  reload: "නැවත පුරවන්න",
+  use: "ගන්න",
+  drop: "බිම තබන්න",
+  grenade: "අත් බෝම්බය",
+  holster: "අවිය තබන්න",
+  shoulder: "උරහිස මාරු කරන්න",
+  mode: "වෙඩි තැබීමේ ක්‍රමය",
+  free: "වටපිට බලන්න",
+  slot1: "ප්‍රධාන අවිය",
+  slot2: "අමතර අවිය",
+  slot3: "පිහිය",
+  slot4: "රොකට් විදිනය",
+  slot5: "බිම් බෝම්බය",
+  slot6: "අත් බෝම්බය",
+  inventory: "බඩු මල්ල",
+  pause: "විරාමය",
+  map: "උපාය සිතියම",
+  perspective: "දසුන මාරු කරන්න",
+};
 const music = menuMusic(cfg, () => {
   write("cfg", cfg);
   sound();
@@ -170,14 +244,23 @@ function panel(type) {
     locked = false;
     document.exitPointerLock?.();
   }
-  const box = $("body");
+  const box = $("body"),
+    si = cfg.lang === "si";
+  dialog.dataset.panel = type;
   box.replaceChildren();
-  document.querySelector("h2").textContent = {
-    settings: "සැකසුම් · Settings",
-    controls: "පාලනය · Controls",
-    pause: "Paused",
-    inventory: "Inventory",
-  }[type];
+  document.querySelector("h2").textContent = si
+    ? {
+        settings: "සැකසුම්",
+        controls: "පාලනය",
+        pause: "විරාමය",
+        inventory: "බඩු මල්ල",
+      }[type]
+    : {
+        settings: "Settings",
+        controls: "Controls",
+        pause: "Paused",
+        inventory: "Inventory",
+      }[type];
   if (!dialog.open) dialog.showModal();
   const button = (label, fn, parent = box) => {
     const b = document.createElement("button");
@@ -187,57 +270,35 @@ function panel(type) {
     return b;
   };
   if (type === "pause") {
-    button("Resume", resume).className = "primary";
-    button("Inventory", () => panel("inventory"));
-    button("Controls", () => panel("controls"));
-    button("Settings", () => panel("settings"));
-    button("Save & exit to menu", () => {
+    button(si ? "නැවත ක්‍රීඩා කරන්න" : "Resume", resume).className = "primary";
+    button(si ? "බඩු මල්ල" : "Inventory", () => panel("inventory"));
+    button(si ? "පාලනය" : "Controls", () => panel("controls"));
+    button(si ? "සැකසුම්" : "Settings", () => panel("settings"));
+    button(si ? "සුරකා මෙනුවට යන්න" : "Save & exit to menu", () => {
       game.save();
       location.reload();
     });
   }
-  if (type === "inventory") {
-    const b = game.combat;
-    box.innerHTML =
-      "<p>Choose a weapon to equip. Supply boxes restore health and ammunition and set your checkpoint.</p>";
-    b.defs.forEach((d, i) => {
-      const el = button(
-        pretty(cfg.keys["slot" + (i + 1)]) +
-          "   /   " +
-          d.title +
-          "    ·    " +
-          b.ammo[i].join(" / "),
-        () => {
-          b.select(i);
-          resume();
-        },
-      );
-      el.disabled = b.drops.some((t) => t.i === i);
-      if (el.disabled) el.textContent += " · Dropped";
-      else if (b.index === i) el.className = "primary";
-    });
-    button("Drop equipped weapon", () => {
-      b.drop();
-      resume();
-    }).disabled = b.index < 0;
-  }
+  if (type === "inventory")
+    inventory(game, box, () => panel("inventory"), resume, pretty);
   if (type === "controls") {
     box.innerHTML =
       "<p>Select a binding, then press a key or mouse button. Assigning a used key swaps the two bindings. Escape always releases the mouse.</p>";
-    button("Reset bindings", () => {
+    if (si) box.querySelector("p").textContent = "කාර්යයක් තෝරා අලුත් යතුර ඔබන්න.";
+    button(si ? "යතුරු යළි සකසන්න" : "Reset bindings", () => {
       cfg.keys = { ...defaults };
       write("cfg", cfg);
       panel(type);
     });
     for (const [name, key] of Object.entries(cfg.keys)) {
       let l = document.createElement("label");
-      l.textContent = labels[name] || name;
+      l.textContent = si ? siLabels[name] : labels[name] || name;
       box.append(l);
       const b = button(
         pretty(key),
         () => {
           binding = name;
-          b.textContent = "Press a key";
+          b.textContent = si ? "යතුරක් ඔබන්න" : "Press a key";
         },
         l,
       );
@@ -285,7 +346,19 @@ function panel(type) {
       title.textContent = titles[id];
       const caption = document.createElement("small");
       caption.textContent = text.textContent;
-      title.append(caption);
+      if (!si) {
+        title.lang = "en";
+        title.textContent = caption.textContent;
+      }
+      if (si && el.options)
+        Array.from(el.options).forEach(
+          (o, j) =>
+            (o.textContent = (
+              id === "grade"
+                ? ["සාමාන්‍ය", "කඳුකරය", "සිසිල්"]
+                : ["අඩු", "මධ්‍යම", "ඉහළ"]
+            )[j]),
+        );
       text.replaceWith(title);
       el[prop] = cfg[id];
       const out = el.parentNode.querySelector("output");
@@ -305,7 +378,7 @@ function panel(type) {
       };
       el.oninput();
     }
-    button("පූර්ණ තිරය · Fullscreen", () => $("screen").click());
+    button(si ? "පූර්ණ තිරය" : "Fullscreen", () => $("screen").click());
   }
   dialog.scrollTop = 0;
 }
@@ -378,7 +451,16 @@ canvas.addEventListener("webglcontextlost", () => {
   notice("Graphics device lost. Reload the page to restore your checkpoint.");
 });
 async function progress(n, label) {
-  $("stage").textContent = label;
+  $("stage").textContent =
+    cfg.lang === "si"
+      ? {
+          Initializing: "ආරම්භ කරමින්",
+          "Preparing range": "පුහුණු බිම සකසමින්",
+          "Mapping terrain": "සිතියම සකසමින්",
+          Deploying: "යොදවමින්",
+          Ready: "සූදානම්",
+        }[label]
+      : label;
   $("percent").textContent = n + "%";
   document.querySelector("progress").value = n;
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 20)));
@@ -411,7 +493,7 @@ $("play").onclick = async () => {
       return r;
     };
     const [{ Game }, wasm, defs] = await Promise.all([
-      import("../Build/game.js"),
+      import("../Build/game.js?v=3"),
       read("./Build/island.wasm").then((r) => r.arrayBuffer()),
       read("./StreamingAssets/weapons.json").then((r) => r.json()),
     ]);
