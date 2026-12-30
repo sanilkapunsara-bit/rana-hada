@@ -1,5 +1,5 @@
-import { inventory } from "./pack.js?v=4";
-import { menuMusic } from "./theme.js?v=4";
+import { inventory } from "./pack.js?v=5";
+import { menuMusic } from "./theme.js?v=5";
 const $ = (id) => document.getElementById(id),
   dialog = document.querySelector("dialog"),
   canvas = $("view"),
@@ -12,7 +12,7 @@ const defaults = {
   sprint: "ShiftLeft",
   walk: "ControlLeft",
   jump: "Space",
-  crouch: "KeyC",
+  crouch: "KeyB",
   prone: "KeyZ",
   fire: "Mouse0",
   aim: "Mouse2",
@@ -22,7 +22,9 @@ const defaults = {
   grenade: "KeyG",
   holster: "KeyH",
   shoulder: "KeyQ",
-  mode: "KeyB",
+  mode: "KeyC",
+  binoculars: "KeyN",
+  skip: "Enter",
   free: "AltLeft",
   slot1: "Digit1",
   slot2: "Digit2",
@@ -39,6 +41,8 @@ const labels = {
   free: "Free look",
   use: "Interact / Pick up",
   mode: "Fire mode",
+  binoculars: "Binoculars",
+  skip: "Skip cinematic",
   shoulder: "Swap shoulder",
   slot1: "Primary",
   map: "Tactical map",
@@ -80,7 +84,15 @@ const cfg = {
 };
 const storedKeys = cfg.keys || {};
 cfg.keys = { ...defaults, ...storedKeys };
-for (const name of ["map", "perspective"]) {
+if (
+  storedKeys.mode === "KeyB" &&
+  storedKeys.crouch === "KeyC" &&
+  !storedKeys.binoculars
+) {
+  cfg.keys.mode = "KeyC";
+  cfg.keys.crouch = "KeyB";
+}
+for (const name of ["map", "perspective", "binoculars", "skip"]) {
   if (storedKeys[name]) continue;
   const conflict = Object.keys(storedKeys).find(
     (k) => storedKeys[k] === defaults[name],
@@ -135,6 +147,8 @@ const siLabels = {
   holster: "අවිය තබන්න",
   shoulder: "උරහිස මාරු කරන්න",
   mode: "වෙඩි තැබීමේ ක්‍රමය",
+  binoculars: "දුරදක්නය",
+  skip: "දර්ශනය මඟ හරින්න",
   free: "වටපිට බලන්න",
   slot1: "ප්‍රධාන අවිය",
   slot2: "අමතර අවිය",
@@ -271,7 +285,7 @@ function panel(type) {
   };
   if (type === "pause") {
     button(si ? "නැවත ක්‍රීඩා කරන්න" : "Resume", resume).className = "primary";
-    button(si ? "බඩු මල්ල" : "Inventory", () => panel("inventory"));
+
     button(si ? "පාලනය" : "Controls", () => panel("controls"));
     button(si ? "සැකසුම්" : "Settings", () => panel("settings"));
     button(si ? "සුරකා මෙනුවට යන්න" : "Save & exit to menu", () => {
@@ -411,6 +425,7 @@ function key(e, code, down) {
     return;
   }
   e.preventDefault();
+  if (game.campaign.film && name === "inventory") return;
   if (down && (name === "inventory" || name === "pause")) return panel(name);
   if (
     down &&
@@ -497,7 +512,7 @@ $("play").onclick = async () => {
       return r;
     };
     const [{ Game }, wasm, defs] = await Promise.all([
-      import("../Build/game.js?v=4"),
+      import("../Build/game.js?v=5"),
       read("./Build/island.wasm").then((r) => r.arrayBuffer()),
       read("./StreamingAssets/weapons.json").then((r) => r.json()),
     ]);

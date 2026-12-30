@@ -1177,3 +1177,37 @@ body:has(dialog[open][data-panel="inventory"]) #hud {
 .gearCell.pack canvas {
   clip-path: inset(9% 10% 14% round 21%);
 }
+
+.supplies {
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.supplies > div.medTitle,
+[data-panel="inventory"] #body button.medUse {
+  height: 5.7vh;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.65em;
+  background: #18232299;
+  border-bottom: 1px solid #ffffff23;
+}
+.medUse span:last-child {
+  color: #b8de8c;
+}
+.supplies > div.medTitle {
+  background: #151517bf;
+}
+
+.supplies:has(.medTitle) > div:not(.medTitle) {
+  height: 6.25vh;
+}
+.supplies:has(.medTitle) > .utility canvas {
+  width: 36%;
+  left: -7%;
+}
+.supplies > div.medTitle,
+[data-panel="inventory"] #body button.medUse {
+  height: 4.78vh;
+}
