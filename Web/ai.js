@@ -1,3 +1,4 @@
+import { model } from "./weapons.js";
 import { V, Soldier, part } from "./rig.js";
 import { Box3, CylinderGeometry } from "three";
 // Eight-neighbour navigation over a walkable grid. Replan only when obstructed.
@@ -45,14 +46,19 @@ function route(w, start, goal) {
   return [];
 }
 export class Actor {
-  constructor(w, x, z, kind = "guard") {
+  constructor(w, x, z, kind = "guard", id = "") {
     this.w = w;
     this.kind = kind;
+    this.id = id;
+    this.friendly = kind === "ally";
+    this.weapon = this.friendly ? 0 : Math.abs(Math.round(x + z)) % 3;
+    this.mag = this.weapon === 2 ? 80 : 30;
+    this.sees = false;
     this.guard = kind === "guard";
     this.home = new V(x, w.sim.height(x, z), z);
     this.rig = new Soldier(w.scene, this.guard);
     const g = this.rig.root;
-    if (!this.guard) {
+    if (!this.guard && !this.friendly) {
       g.clear();
       part(g, 0x473928, 0, 0.64, 0, 0.12, 1.28, 0.14);
       part(g, 0xe5dabe, 0, 1.34, 0, 0.78, 1.11, 0.12);
@@ -68,8 +74,13 @@ export class Actor {
           0.012,
           newRing,
         );
-    } else part(this.rig.grip, 0x292b23, 0, 0, -0.24, 0.1, 0.127, 0.84);
+    } else {
+      this.gun = model(this.rig.grip, this.weapon);
+      if (this.friendly)
+        part(this.rig.chest, 0x317cb2, 0, 0.39, 0.384, 0.149, 0.06, 0.01);
+    }
     this.p = g.position.copy(this.home);
+    if (this.guard) g.rotation.y = Math.atan2(x, z);
     this.box = new Box3();
     this.hp = this.guard ? 100 : 36;
     this.state = "idle";
@@ -93,11 +104,60 @@ export class Actor {
     this.alert = 6;
     return this.hp <= 0;
   }
+  hear(point) {
+    if (!this.guard || this.hp <= 0) return;
+    if (!this.alert) this.path = [];
+    this.alert = 5;
+    this.last = point.clone();
+  }
+  moveTo(target, speed, dt) {
+    const { p, w, rig } = this;
+    if (this.path.length && p.distanceTo(this.path.at(-1)) < 0.42)
+      this.path.pop();
+    const dir = (this.path.at(-1) || target).clone().sub(p);
+    dir.y = 0;
+    if (dir.length() < 0.3) return 0;
+    const q = p.clone().addScaledVector(dir.normalize(), dt * speed);
+    q.y = w.sim.height(q.x, q.z);
+    if (!w.blocked(q, 1.86)) {
+      p.copy(q);
+      rig.root.rotation.y = Math.atan2(-dir.x, -dir.z);
+      return speed;
+    }
+    if (this.replan <= 0) {
+      this.path = route(w, p, target);
+      this.replan = 0.87;
+    }
+    return 0;
+  }
+  follow(dt, game) {
+    const player = game.player,
+      idx = Number(this.id) - 1;
+    const target = new V([-3.3, 3.3, -0.8][idx], 0, [2.5, 2.5, 5.3][idx])
+      .applyQuaternion(player.rig.root.quaternion)
+      .add(player.p);
+    target.y = this.w.sim.height(target.x, target.z);
+    if (this.p.distanceTo(target) > 68 && !this.w.blocked(target, 1.86)) {
+      this.p.copy(target);
+      this.path = [];
+    }
+    const d = this.p.distanceTo(target);
+    const speed =
+      d < 0.82 ? 0 : this.moveTo(target, Math.min(8.8, d * 1.18), dt);
+    if (!speed) this.rig.root.rotation.y = player.rig.root.rotation.y;
+    this.rig.pose(dt, speed, player.stance, false, true, false, 0);
+  }
   tick(dt, game) {
     const { p, w, rig } = this,
       player = game.player,
       d = p.distanceTo(player.p);
     rig.root.visible = d < 112;
+    if (this.friendly) {
+      this.replan -= dt;
+      this.follow(dt, game);
+      return;
+    }
+    this.sees = false;
     if (d > 113) return;
     this.timer -= dt;
     this.cool -= dt;
@@ -108,6 +168,10 @@ export class Actor {
       else rig.root.rotation.x = Math.max(-1.5, rig.root.rotation.x - dt * 6);
       if (this.timer <= 0 && (!this.guard || d > 20)) {
         this.hp = this.guard ? 100 : 36;
+        if (this.guard) {
+          this.gun.visible = true;
+          this.mag = this.weapon === 2 ? 80 : 30;
+        }
         p.copy(this.home);
         rig.root.rotation.x = 0;
         this.state = "idle";
@@ -127,11 +191,24 @@ export class Actor {
     const v = goal.clone().sub(origin),
       length = v.length();
     v.normalize();
+    const facing =
+      -Math.sin(rig.root.rotation.y) * v.x -
+      Math.cos(rig.root.rotation.y) * v.z;
     const detects =
-      d < (player.stance === 2 ? 13 : player.stance === 1 ? 22 : 32) ||
+      d < 6 ||
+      (facing > -0.15 &&
+        d < (player.stance === 2 ? 13 : player.stance === 1 ? 22 : 32)) ||
       (this.alert > 0 && d < 49);
     const los = detects && w.trace(origin, v, length).d >= length - 0.04;
+    this.sees = los;
     if (los) {
+      if (!(this.radio > 0)) {
+        for (const other of game.combat.actors)
+          if (other !== this && other.p.distanceTo(p) < 24 && !other.sees)
+            other.hear(player.p);
+        this.radio = 1.6;
+      }
+      this.radio -= dt;
       this.alert = 4;
       this.last = player.p.clone();
     } else this.alert = Math.max(0, (this.alert || 0) - dt);
@@ -145,11 +222,46 @@ export class Actor {
       this.state = "attack";
       rig.root.lookAt(goal.x, p.y, goal.z);
       rig.root.rotateY(Math.PI);
+      if (d > 7 && this.cool > 0.28) {
+        const side = Math.sin(this.phase * 1.35) > 0 ? 1 : -1;
+        const q = p
+          .clone()
+          .add(new V(v.z * side, 0, -v.x * side).multiplyScalar(1.65 * dt));
+        q.y = w.sim.height(q.x, q.z);
+        if (!w.blocked(q, 1.86)) {
+          p.copy(q);
+          speed = 1.65;
+        }
+      }
+      rig.pose(dt, speed, 0, true, true, false, 0);
+      rig.align(goal);
+      if (this.cool <= 0 && !this.mag) {
+        this.cool = 2.5;
+        this.mag = this.weapon === 2 ? 80 : 30;
+        return;
+      }
       if (this.cool <= 0) {
+        const muzzle = this.gun
+          .getObjectByName("muzzle")
+          .getWorldPosition(new V());
+        const lane = muzzle.clone().sub(origin);
+        if (
+          w.trace(origin, lane.clone().normalize(), lane.length(), 0.04).d <
+          lane.length()
+        )
+          return;
+        const toTarget = goal.clone().sub(muzzle);
+        if (
+          w.trace(muzzle, toTarget.clone().normalize(), toTarget.length()).d <
+          toTarget.length() - 0.03
+        )
+          return;
+        this.mag--;
         this.cool = 0.92 + Math.random() * 0.6;
         game.sound.play("shot", 0.39);
-        game.effect(origin, goal, 0xffbd56, 0.07);
-        if (Math.random() < 0.66) game.hurt(7 + Math.random() * 6);
+        game.effect(muzzle, goal, 0xffbd56, 0.07);
+        if (Math.random() < 0.74 - d * 0.008 - player.speed * 0.024)
+          game.hurt(7 + Math.random() * 6);
       }
     } else {
       if (this.alert > 0) {
@@ -168,25 +280,9 @@ export class Actor {
         target = this.patrol;
         speed = 1.27;
       }
-      if (target) {
-        if (this.path.length && p.distanceTo(this.path.at(-1)) < 0.39)
-          this.path.pop();
-        let dest = this.path.at(-1) || target;
-        const dir = dest.clone().sub(p);
-        dir.y = 0;
-        if (dir.length() < 0.28) speed = 0;
-        const q = p.clone().addScaledVector(dir.normalize(), dt * speed);
-        q.y = w.sim.height(q.x, q.z);
-        if (!w.blocked(q, 1.86)) {
-          p.copy(q);
-          rig.root.rotation.y = Math.atan2(-dir.x, -dir.z);
-        } else if (this.replan < 0) {
-          this.path = route(w, p, target);
-          this.replan = 1.15;
-        }
-      }
+      if (target) speed = this.moveTo(target, speed, dt);
+      rig.pose(dt, speed, 0, false, true, false, 0);
     }
-    rig.pose(dt, speed, 0, this.state === "attack", true, false, 0);
   }
 }
 const newRing = new CylinderGeometry(0.5, 0.5, 1, 20).rotateX(Math.PI / 2);

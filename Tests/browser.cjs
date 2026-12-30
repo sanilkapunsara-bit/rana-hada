@@ -1,4 +1,4 @@
-﻿const { chromium, firefox } = require("playwright");
+const { chromium, firefox } = require("playwright");
 const assert = require("node:assert/strict"),
   fs = require("fs"),
   path = require("path");
@@ -67,10 +67,14 @@ async function run(browser) {
         }
       });
     page.setDefaultTimeout(10500);
-    await page.goto(
-      "http://127.0.0.1:" + server.address().port + "/game-name/?test",
-    );
+    const root =
+      process.env.GAME_URL ||
+      "http://127.0.0.1:" + server.address().port + "/game-name/";
+    await page.goto(root + "?test");
     assert.equal(await page.locator("h1").textContent(), "රණ හඬ");
+    await page.selectOption("#language", "si");
+    assert((await page.locator("#play").textContent()).includes("ක්‍රීඩා කරන්න"));
+    await page.selectOption("#language", "en");
     await page.click("#screen");
     await page.waitForFunction(() => !!document.fullscreenElement);
     await page.click("#screen");
@@ -106,14 +110,14 @@ async function run(browser) {
     await page.click("#back");
     await page.click("#controls");
     await page.getByRole("button", { name: "walk" }).click();
-    await page.keyboard.press("v");
+    await page.keyboard.press("j");
     await page.click("#back");
     console.log("settings reload");
     await page.reload();
     await page.click("#controls");
     assert.equal(
       await page.getByRole("button", { name: "walk" }).textContent(),
-      "V",
+      "J",
     );
     await page.click("#back");
     await page.click("#play");
@@ -149,6 +153,21 @@ async function run(browser) {
         () => document.pointerLockElement === document.querySelector("#view"),
       ),
     );
+    await page.keyboard.press("m");
+    await until(() => testGame.mapOpen && !!testGame.paper);
+    assert.equal(await read(() => testGame.combat.friends.length), 3);
+    await page.keyboard.press("m");
+    await page.keyboard.press("v");
+    await until(
+      () => testGame.player.firstPerson && !testGame.player.rig.head.visible,
+    );
+    await page.mouse.down({ button: "right" });
+    await until(() => testGame.player.aim > 0.99);
+    await page.mouse.up({ button: "right" });
+    await page.keyboard.press("v");
+    await until(
+      () => !testGame.player.firstPerson && testGame.player.rig.rack.visible,
+    );
     await page.waitForTimeout(800);
     console.log("FPS sample at 1080p", await read(() => testGame.fps));
     await page.mouse.down();
@@ -158,7 +177,21 @@ async function run(browser) {
     await until(() => testGame.combat.reload > 0);
     await until(() => testGame.combat.reload === 0);
     assert.equal(await read(() => testGame.combat.ammo[0][0]), 30);
-    for (const i of [2, 3, 4, 5, 6]) {
+    await page.keyboard.press("Tab");
+    await page.locator(".take").filter({ hasText: "RPG" }).click();
+    await page.keyboard.press("Tab");
+    await until(
+      () =>
+        document.pointerLockElement === document.querySelector("#view") &&
+        !testGame.paused,
+    );
+    await page.keyboard.press("3");
+    assert.equal(await read(() => testGame.combat.index), 6);
+    await until(() => testGame.combat.cd <= 0);
+    await page.mouse.down();
+    await until(() => testGame.player.rig.slash > 0);
+    await page.mouse.up();
+    for (const i of [2, 4, 5, 6]) {
       await page.keyboard.press(String(i));
       await until(() => testGame.combat.cd <= 0);
       const before = await read(
@@ -193,18 +226,18 @@ async function run(browser) {
     await page.keyboard.press("Tab");
     await page.waitForSelector("dialog[open]");
     assert(await read(() => testGame.paused));
-    await page.getByRole("button", { name: /PKMG/i }).click();
-    await until(() => testGame.combat.index === 2 && !testGame.paused);
+    await page.locator(".equip").filter({ hasText: "Type 56-2" }).click();
+    await until(() => testGame.combat.index === 1 && !testGame.paused);
     await read(() => window.dispatchEvent(new Event("blur")));
     assert(await read(() => testGame.paused));
     console.log("Pause, inventory, controls, movement and six weapons passed.");
     await page.reload();
     await page.click("#play");
     await until(() => window.testGame?.clock > 0.3);
-    assert.equal(await read(() => testGame.combat.index), 2);
+    assert.equal(await read(() => testGame.combat.index), 1);
     assert.equal(await read(() => testGame.combat.ammo[5][0]), 5);
     assert(assets.some((a) => a.endsWith("island.wasm")));
-    assert(!assets.some((a) => !a.includes("/game-name/")));
+    assert(!assets.some((a) => !a.startsWith(root)));
     assert.deepEqual(errors, []);
     console.log("PASS save reload and assets", new Set(assets).size);
   } catch (e) {

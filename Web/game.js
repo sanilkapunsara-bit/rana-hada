@@ -1,6 +1,8 @@
+import { portrait } from "./preview.js";
+import { itemWeight } from "./inventory.js";
 import * as T from "three";
 import { Player } from "./player.js";
-import { World, region } from "./world.js";
+import { World } from "./world.js";
 import { Combat } from "./combat.js";
 import { Sound } from "./audio.js";
 import { draw } from "./hud.js";
@@ -24,6 +26,7 @@ export class Game {
     this.player = new Player(this.world, this.camera, cfg);
     this.checkpoint = new V(...(save.spawn || [0, 0, 0]));
     this.player.p.copy(this.checkpoint);
+    this.player.firstPerson = !!save.firstPerson;
     this.combat = new Combat(this, defs, save);
     this.effects = [];
     this.pool = 0;
@@ -48,13 +51,16 @@ export class Game {
     this.pause(true);
     this.resize();
     this.say(
-      region(this.player.p).name +
-        "   /   " +
-        cfg.keys.inventory.replace("Key", "") +
-        " · Inventory   /   " +
-        cfg.keys.pause.replace("Key", "") +
-        " · Menu",
+      cfg.lang === "si"
+        ? "Tab · බඩු මල්ල    M · සිතියම    V · දසුන"
+        : "Tab · Inventory    M · Map    V · View",
     );
+  }
+  portrait(item) {
+    return portrait(this, item);
+  }
+  mass(item) {
+    return itemWeight(item);
   }
   resize() {
     const { renderer: r, cfg, camera } = this;
@@ -73,10 +79,17 @@ export class Game {
     this.write({
       time: this.time,
       spawn: this.checkpoint.toArray(),
-      ammo: c.ammo,
+      slots: c.slots.map((t) => (t ? { i: t.i, ammo: t.ammo } : null)),
+      slot: c.slot,
+      mission: c.mission,
+      firstPerson: this.player.firstPerson,
       index: c.index,
       kills: c.kills,
-      drops: c.drops.map(({ i, g }) => ({ i, xyz: g.position.toArray() })),
+      drops: c.drops.map(({ i, g, ammo }) => ({
+        i,
+        ammo,
+        xyz: g.position.toArray(),
+      })),
     });
   }
   effect(a, b, color, t, size = 0.016) {
@@ -89,7 +102,20 @@ export class Game {
     m.material.color.setHex(color).multiplyScalar(size > 0.05 ? 8 : 3);
   }
   say(s) {
-    this.note = s;
+    const messages = {
+      "Empty slot": "හිස් ඉඩක්",
+      "Hostile down": "සතුරා බිම වැටී ඇත",
+      "Too heavy · Tab": "බර වැඩියි · Tab",
+      "Slot occupied · Tab": "ඉඩ නැත · Tab",
+      "Objective reached": "මෙහෙයුම සම්පූර්ණයි",
+      "Muzzle blocked": "අවියට බාධාවක්",
+      "Placement obstructed": "තැබීමට බාධාවක්",
+      "Overhead obstruction": "ඉහළ බාධාවක්",
+      "Resupplied  /  Checkpoint saved": "සැපයුම් ලබා ගෙන ස්ථානය සුරකින ලදී",
+      "Empty  /  Find a supply box": "පතරොම් නැත · සැපයුම් පෙට්ටියක් සොයන්න",
+      "Checkpoint  /  Protected for 5 seconds": "තත්පර පහක ආරක්ෂාවක් ඇත",
+    };
+    this.note = this.cfg?.lang === "si" ? (messages[s] ?? s) : s;
     this.noteTime = 3;
   }
   hurt(n) {
@@ -104,6 +130,7 @@ export class Game {
   }
   pause(state) {
     this.paused = state;
+    if (state) this.mapOpen = false;
     this.keys = Object.fromEntries(
       Object.keys(this.cfg.keys).map((k) => [k, false]),
     );
@@ -111,10 +138,24 @@ export class Game {
   }
   action(name, down) {
     if (this.paused || this.dead) return;
+    if (name === "map" && down) {
+      this.mapOpen = !this.mapOpen;
+      this.keys.fire = this.keys.aim = this.keys.free = false;
+      return;
+    }
+    if (
+      this.mapOpen &&
+      !["forward", "back", "left", "right", "sprint", "walk"].includes(name)
+    )
+      return;
     this.keys[name] = down;
     if (!down) return;
     const p = this.player,
       c = this.combat;
+    if (name === "perspective") {
+      p.firstPerson = !p.firstPerson;
+      p.follow(1);
+    }
     if (name === "jump") p.jump();
     if (name === "shoulder") p.side *= -1;
     if (name === "crouch" || name === "prone") {
@@ -123,7 +164,7 @@ export class Game {
     }
     if (name === "holster") {
       if (c.index >= 0) {
-        this.previous = c.index;
+        this.previous = c.slot;
         c.select(-1);
       } else c.select(this.previous ?? 0);
     }

@@ -4,7 +4,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>රණ හඬ · Rana Hada | Single Player</title>
   <link rel="icon" href="./TemplateData/crest.svg" />
-  <link rel="stylesheet" href="./TemplateData/style.css" />
+  <link rel="stylesheet" href="./TemplateData/style.css?v=3" />
   <body>
     <canvas id="view" tabindex="-1"></canvas>
     <canvas id="hud"></canvas>
@@ -100,6 +100,10 @@
       </footer>
     </main>
     <aside>
+      <select id="language" aria-label="Language">
+        <option value="en">English</option>
+        <option value="si">සිංහල</option>
+      </select>
       <button id="volume" title="Mute audio" aria-label="Mute audio">
         <svg viewBox="0 0 24 24">
           <path d="M3 9h4l6-5v16l-6-5H3z" />
@@ -124,6 +128,6 @@
     </dialog>
     <div id="notice" role="alert" hidden></div>
     <noscript>Enable JavaScript to play Rana Hada.</noscript>
-    <script type="module" src="./TemplateData/menu.js"></script>
+    <script type="module" src="./TemplateData/menu.js?v=3"></script>
   </body>
 </html>

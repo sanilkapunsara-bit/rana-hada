@@ -1,4 +1,4 @@
-﻿import * as T from "three";
+import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { uniform, surface } from "./materials.js";
@@ -429,21 +429,23 @@ export function dress(soldier, enemy) {
       );
       box(strap, 0, 0, -0.079, 0.146, 0.153, 0.061, 0.026);
       box(olive, 0, 0, -0.11, 0.107, 0.11, 0.027, 0.013);
+    });
+    section(soldier.legs[i].ankle, "sole", (box, loft) => {
       loft(
         0x39372d,
         [
-          [-0.437, 0.071, 0.092],
-          [-0.373, 0.069, 0.083],
-          [-0.317, 0.071, 0.085],
-          [-0.288, 0.08, 0.093],
-          [-0.262, 0.074, 0.088],
+          [-0.093, 0.071, 0.092],
+          [-0.029, 0.069, 0.083],
+          [0.027, 0.071, 0.085],
+          [0.056, 0.08, 0.093],
+          [0.082, 0.074, 0.088],
         ],
         0.004,
       );
-      box(0x36342a, 0, -0.397, -0.053, 0.143, 0.099, 0.269, 0.039);
-      box(rubber, 0, -0.446, -0.052, 0.146, 0.037, 0.282, 0.016);
+      box(0x36342a, 0, -0.053, -0.053, 0.143, 0.099, 0.269, 0.039);
+      box(rubber, 0, -0.102, -0.052, 0.146, 0.037, 0.282, 0.016);
       for (let j = 0; j < 4; j++)
-        box(dark, 0, -0.289 - j * 0.024, -0.085, 0.096, 0.009, 0.014);
+        box(dark, 0, 0.055 - j * 0.024, -0.085, 0.096, 0.009, 0.014);
     });
   }
 }

@@ -1,0 +1,193 @@
+import { bases, zones } from "./world.js";
+export const namesSI = [
+  "කඳුර පුහුණු බිම",
+  "එකෝ මුරපොළ",
+  "කඳු ගම්මානය",
+  "නැගෙනහිර කඳවුර",
+  "ගං ඉවුර",
+  "දකුණු කඳවුර",
+  "මුදුන් මුරපොළ",
+];
+export function zoneName(name, si) {
+  return si ? (namesSI[zones.indexOf(name)] ?? "කඳුකර වනාන්තරය") : name;
+}
+function terrain(sim) {
+  const paper = document.createElement("canvas");
+  paper.width = paper.height = 1000;
+  const ctx = paper.getContext("2d"),
+    img = ctx.createImageData(1000, 1000);
+  let n = 145;
+  const rand = () =>
+    (n = (Math.imul(1664525, n) + 1013904223) >>> 0) / 4294967296;
+  const heights = new Float32Array(1000000);
+  for (let j = 0; j < 1000000; j++)
+    heights[j] = sim.height((j % 1000) - 500, Math.floor(j / 1000) - 500);
+  for (let j = 0; j < 1000000; j++) {
+    const x = (j % 1000) - 500,
+      z = Math.floor(j / 1000) - 500,
+      h = heights[j];
+    const slope = h - heights[Math.max(0, j - 1001)];
+    const contour = Math.floor(h / 3) !== Math.floor((h - slope) / 3);
+    const trees =
+      Math.sin(x * 0.061 + Math.cos(z * 0.045 + x * 0.026) * 3) +
+      Math.cos(z * 0.071 + x * 0.037) +
+      0.53 * Math.sin(x * 0.21 + Math.cos(z * 0.159) * 3) +
+      0.52 * Math.cos(z * 0.23 + x * 0.32);
+    const shade =
+      (rand() - 0.5) * 22 + slope * 86 - (contour ? 29 : 0) - trees * 8;
+    const wet = sim.water(x, z) < 0;
+    const field = trees < -0.56 || Math.abs(x) < 18 || Math.abs(z - 14) < 9;
+    const rgb = wet ? [65, 122, 139] : field ? [176, 166, 110] : [125, 146, 94];
+    for (let k = 0; k < 3; k++) img.data[4 * j + k] = rgb[k] + shade;
+    img.data[4 * j + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  ctx.translate(500, 500);
+  for (const w of [8, 4]) {
+    ctx.strokeStyle = w === 8 ? "#5b5138" : "#f8d38a";
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(11, -500);
+    ctx.lineTo(11, 500);
+    ctx.moveTo(-500, 14);
+    ctx.lineTo(500, 14);
+    ctx.stroke();
+  }
+  for (const [x, z] of bases) {
+    ctx.fillStyle = "#cabb8d";
+    ctx.fillRect(x - 19, z - 18, 38, 33);
+    ctx.fillStyle = "#514b3e";
+    for (const [dx, dz] of [
+      [-12, -9],
+      [11, -9],
+      [13, 10],
+    ])
+      ctx.fillRect(x + dx - 5, z + dz - 4, 10, 8);
+  }
+  for (let i = -500; i <= 500; i += 100) {
+    ctx.fillStyle = "#1e342b88";
+    ctx.fillRect(i, -500, 1.4, 1000);
+    ctx.fillRect(-500, i, 1000, 1.4);
+  }
+  return paper;
+}
+export function chart(game, c, W, H) {
+  const b = game.combat,
+    p = game.player,
+    si = game.cfg.lang === "si";
+  const side = Math.min(W * 0.72, H - 42),
+    x = (W - side - 201) / 2,
+    y = (H - side) / 2;
+  game.paper ??= terrain(game.world.sim);
+  c.save();
+  c.shadowBlur = 0;
+  c.fillStyle = "#071111ba";
+  c.fillRect(0, 0, W, H);
+  c.translate(x, y);
+  c.fillStyle = "#121b19f5";
+  c.fillRect(-4, -4, side + 210, side + 8);
+  c.drawImage(game.paper, 0, 0, side, side);
+  function label(str, x, y, size = 13, color = "#fff", align = "left") {
+    c.font = size + "px " + (si ? "Sinhala" : "Barlow");
+    c.textAlign = align;
+    c.fillStyle = color;
+    c.fillText(str, x, y);
+  }
+  const pt = (a) => side * (0.5 + a / 1000);
+  for (let j = 0; j < 10; j++) {
+    label(
+      String.fromCharCode(65 + j),
+      (side * (j + 0.5)) / 10,
+      14,
+      12,
+      "#252d21",
+      "center",
+    );
+    label(j + 1, 8, (side * (j + 0.55)) / 10, 12, "#252d21", "center");
+  }
+  c.shadowColor = "#101812";
+  c.shadowBlur = 3;
+  bases.forEach(([a, z], i) => {
+    const u = pt(a),
+      v = pt(z);
+    c.fillStyle = "#fff";
+    c.fillRect(u - 2, v - 2, 4, 4);
+    label(zoneName(zones[i], si), u, v - 12, 13, "#fff", "center");
+  });
+  const [a, z] = bases[1],
+    gold = "#ffd15b";
+  c.save();
+  c.translate(pt(a), pt(z));
+  c.rotate(Math.PI / 4);
+  c.strokeStyle = gold;
+  c.lineWidth = 3;
+  c.strokeRect(-7, -7, 14, 14);
+  c.restore();
+  for (const ally of b.friends) {
+    c.beginPath();
+    const dx = ally.p.x - p.p.x,
+      dz = ally.p.z - p.p.z;
+    const radius = Math.max(
+      side / 1000,
+      13 / Math.max(0.5, Math.hypot(dx, dz)),
+    );
+    c.arc(pt(p.p.x) + radius * dx, pt(p.p.z) + radius * dz, 4, 0, 7);
+    c.fillStyle = "#59c5ff";
+    c.fill();
+    c.lineWidth = 1;
+    c.strokeStyle = "#163556";
+    c.stroke();
+  }
+  c.save();
+  c.translate(pt(p.p.x), pt(p.p.z));
+  c.rotate(p.yaw);
+  c.fillStyle = "#fff";
+  c.beginPath();
+  c.moveTo(0, -9);
+  c.lineTo(6, 7);
+  c.lineTo(0, 4);
+  c.lineTo(-6, 7);
+  c.closePath();
+  c.fill();
+  c.restore();
+  c.translate(side + 17, 0);
+  label(si ? "උපාය සිතියම" : "TACTICAL MAP", 0, 31, 21);
+  label(si ? "මෙහෙයුම  01" : "MISSION  01", 0, 74, 14, gold);
+  label(si ? "එකෝ මුරපොළට යන්න" : "Reach Echo Outpost", 0, 98, 17);
+  label(
+    b.mission === 2
+      ? si
+        ? "සම්පූර්ණයි"
+        : "COMPLETE"
+      : Math.round(Math.hypot(a - p.p.x, z - p.p.z)) + " m",
+    0,
+    120,
+    16,
+    gold,
+  );
+  function coordinate(v) {
+    return (
+      String.fromCharCode(65 + Math.floor((v.x + 500) / 100)) +
+      (1 + Math.floor((v.z + 500) / 100)) +
+      "   " +
+      Math.round(v.x) +
+      " / " +
+      Math.round(v.z)
+    );
+  }
+  label(si ? "ඔබේ ස්ථානය" : "YOUR POSITION", 0, 172, 14);
+  label(coordinate(p.p), 0, 195, 17);
+  label(si ? "මිතුරු කණ්ඩායම" : "FRIENDLY TEAM", 0, 248, 14, "#69caff");
+  b.friends.forEach((f, i) =>
+    label(f.id + "    " + coordinate(f.p), 0, 273 + i * 24, 15, "#69caff"),
+  );
+  label("N ↑   /   100 m", 0, side - 62, 14);
+  label(
+    game.cfg.keys.map.replace("Key", "") + "    " + (si ? "වසන්න" : "CLOSE MAP"),
+    0,
+    side - 22,
+    17,
+    gold,
+  );
+  c.restore();
+}

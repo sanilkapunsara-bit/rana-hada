@@ -4,7 +4,7 @@
 
 ![In-game view of the woodland uniform and Kandura training range](Screenshots/kandura.jpg)
 
-A single-player third-person military training sandbox set in a fictional Sri Lankan highland district. Use a desktop keyboard and mouse. The hosted game requires no installation, account, database or application server.
+A single-player first- and third-person military training sandbox set in a fictional Sri Lankan highland district. Use a desktop keyboard and mouse. The hosted game requires no installation, account, database or application server.
 
 **The browser release is in `docs/`.** It runs on WebGL 2 through Three.js, with an AssemblyScript WebAssembly module for terrain and locomotion. The repository also includes a separate Unity 6 implementation and export tools. The two implementations share weapon data and art direction and have different scenes, animation and UI. Unity Editor, its Web module and an activated Unity license were unavailable during development. The supplied Web build was produced with the standalone toolchain. Unity exports and Windows executables have yet to be generated and tested.
 
@@ -21,7 +21,7 @@ Open [the local game](http://127.0.0.1:8062/) and click **Play Now**. If the mou
 
 ## Start menu and graphics
 
-**රණ හඬ** is the Sinhala title. The start screen and settings pair Sinhala and English. **ක්‍රීඩා කරන්න** starts the game and **සැකසුම්** opens Settings. Existing browser saves and remaps keep their original storage keys.
+**රණ හඬ** is the Sinhala title. Select Sinhala or English in the upper right of the start screen. The game remembers this choice. **ක්‍රීඩා කරන්න** starts the game and **සැකසුම්** opens Settings. Existing browser saves and remaps keep their original storage keys.
 
 The original supplied recording in `docs/StreamingAssets/ayu_rakkanthu_awada.mp3` loops while the menu is open. If autoplay is blocked, click the lower-left music button or open Settings. Click the timeline to seek. Adjust Menu music independently of gameplay audio, or mute everything with the speaker button. The track pauses when the tab is hidden and stops when loading starts. The Unity Web template shares the title and MP3 player with the browser menu.
 
@@ -37,10 +37,10 @@ The following graphics features apply to the standalone browser build.
 
 ## First patrol
 
-1. Fire at the three range targets. One moves sideways. Targets reset automatically. Use right mouse to zoom the over-the-shoulder camera.
+1. Fire at the three range targets. One moves sideways. Targets reset automatically. Hold the right mouse button to aim. Press **V** to switch between first and third person.
 2. Move right to the green medical box with a white cross. Press **F** nearby to refill ammunition, restore health and save a checkpoint.
 3. Move left of spawn and go prone to crawl under the practice tunnel. Try standing while underneath it.
-4. Move north past the range to encounter patrols. Red map dots indicate hostiles, amber dots indicate targets, and green crosses mark supply points. Follow the asphalt north or south, or use the east–west dirt road to explore. The river runs through the west. The lake is southeast of the range.
+4. Move north past the range to encounter patrols. The lower compass shows friendly teammates in blue. A yellow ring means a guard sees you. Press **M** for a live map showing the squad and the mission marker at Echo Outpost. The simulation continues while you read the map. Follow the asphalt north or south, or use the east–west dirt road to explore. The river runs through the west. The lake is southeast of the range.
 5. Checkpoint, loadout, dropped weapons, ammunition, kill count and day clock save in this browser under the site path. The game saves periodically, on pause, and when leaving the page. A reload returns you to the saved checkpoint. Enemies, temporary projectiles and active mines reset. Clearing site storage clears saves and controls.
 
 | Default input | Action |
@@ -51,12 +51,19 @@ The following graphics features apply to the standalone browser build.
 | Mouse / Left Alt | Rotate camera / hold to look around independently |
 | Right mouse / Q | Aim / switch shoulder |
 | Left mouse | Shoot, throw or place selected item |
-| 1 / 2 / 3 | Type 56-1 / Type 56-2 / PKMG |
-| 4 / 5 / 6 | RPG / Claymore mine / hand grenade |
+| 1 / 2 / 3 | Primary rifle / secondary rifle / field knife |
+| 4 / 5 / 6 | RPG or grenade launcher / Claymore mine / hand grenade |
 | G | Quick throw grenade |
 | R / B | Reload / rifle automatic or semi-automatic |
 | H / X / F | Holster or draw / drop / interact or pick up |
+| M / V | Toggle tactical map / change perspective |
 | Tab / Escape | Inventory / pause and release mouse |
+
+### Inventory and loot
+
+Press **Tab** to see nearby items, a preview of your operator and a list of equipment. Click a weapon to equip it, or **Drop** to free its slot. Pick up a fallen guard’s weapon by standing nearby and using **F** or the Ground panel. Your gear and ammunition must fit within 32 kg. Resupply boxes refill only the items you carry, up to this limit.
+
+Each of the two rifle slots accepts a Type 56-1, Type 56-2 or PKMG. Both slots can hold the same model, and each weapon keeps its own ammunition. The launcher slot holds one RPG or one grenade launcher. Both launchers and a PKMG are on the ground at the start of the range. Back-mounted weapons hide during shoulder zoom to keep the camera clear.
 
 **Controls** lets you rebind actions. Selecting an occupied key swaps actions. Browsers reserve some shortcuts and can always use Escape to exit mouse capture. **Settings** provides sensitivity, camera distance, graphics, FPS, sound and fullscreen. Losing focus pauses the game. Click Resume to capture the mouse again.
 
@@ -91,7 +98,7 @@ The following [Poly Haven](https://polyhaven.com/license) assets are bundled as 
 - `Web/player.js`, `rig.js`, `collision.js` and `physics.ts` handle movement, procedural body poses, collision, terrain and stamina.
 - `Web/world.js` streams 64 m chunks across a 1 km square. Low, Medium and High keep 25, 49 and 81 chunks respectively. Nine near chunks use detailed grass and palms. Geometry is batched and disposed on eviction. Conservative wall occlusion checks complement frustum culling. Terrain and wind use shaders. Lighting changes with the day cycle, so shadows are dynamic on Medium and High. Low reduces resolution and omits shadow maps.
 - `Web/combat.js`, `ai.js`, `audio.js` and `game.js` handle sight and muzzle traces, projectile movement, mines, local grid pathfinding, Web Audio effects and a reusable pool for tracers and impact flashes.
-- `docs/StreamingAssets/weapons.json` contains fictional gameplay values. Slot order is shared with Unity. Data changes load on refresh. Use a fresh save after changing capacities.
+- `docs/StreamingAssets/weapons.json` contains fictional gameplay values. The six base weapon definitions are shared with Unity. The browser version adds a knife, grenade launcher and slot limits in `Web/inventory.js`. Data changes load on refresh. Use a fresh save after changing capacities.
 - `docs/TemplateData/` holds the menu, song player, local fonts, crest and artwork. `Web/hud.js` draws the in-game HUD. `docs/Build/` contains the bundled JS and real WebAssembly binary. The header image `docs/TemplateData/valley.png` was created with the built-in imagegen tool using [this prompt](Web/art-direction.txt). Three.js and font licenses ship beside the assets. The supplied recording is included unchanged. Verify your permission to distribute the song before public hosting.
 
 To rebuild the standalone version use Node 24 and npm in the root. Only developers need these tools.
@@ -128,4 +135,4 @@ With the server running on port 8062, `node Tests/visuals.cjs` checks PBR maps, 
 - Simulation checks cover overhead clearance, jumping, free look, speed differences, camera versus muzzle obstruction, AI sight and pursuit, damage, explosive timing, respawning, and chunk eviction across seven regions.
 - A five-second rotating range sample in headless Chrome on the RTX 4050 Laptop GPU averaged 144 animation frames per second at 1920 × 1080 on Medium and High. A second High sweep at the lake with reflections active also averaged 144 FPS. The test requests a high-performance GPU and reports the actual renderer. This short run cannot predict sustained gameplay or long-session thermal behavior.
 - C# runtime and editor scripts were compiled with Roslyn against Unity 2021 API reference assemblies. Verify Unity 6 import, animations, runtime navigation, Web and Windows builds in an activated editor.
-- Characters and environments use procedural geometry with simplified anatomy and animation. Aiming uses shoulder zoom. Enemies use simplified perception and combat. Rivers and the lake are shallow, with no swimming system. The browser uses grid navigation and dynamic lighting. There are no baked lightmaps, campaign missions or multiplayer. Listen for footsteps, shots and ambient wind on actual speakers, try alt-tabbing during play and check sustained FPS on the target device before release.
+- Characters and environments use procedural geometry with simplified anatomy and animation. Aiming uses shoulder zoom or a first-person view. Enemies use simplified perception and combat. Rivers and the lake are shallow, with no swimming system. The browser uses grid navigation and dynamic lighting. There are no baked lightmaps, multi-mission campaign or multiplayer. Listen for footsteps, shots and ambient wind on actual speakers, try alt-tabbing during play and check sustained FPS on the target device before release.

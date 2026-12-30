@@ -1,4 +1,5 @@
-import { region, bases } from "./world.js";
+import { chart, zoneName } from "./chart.js";
+import { region } from "./world.js";
 export function draw(game) {
   const { hud: c, player: p, combat: b, keys: k, cfg } = game,
     w = innerWidth,
@@ -9,6 +10,12 @@ export function draw(game) {
     W = w / scale,
     H = h / scale;
   c.scale(scale, scale);
+  const si = cfg.lang === "si";
+  if (game.mapOpen) {
+    chart(game, c, W, H);
+    c.restore();
+    return;
+  }
   const white = "#faf8eb",
     amber = "#f2b849",
     green = "#acc97d",
@@ -27,7 +34,7 @@ export function draw(game) {
     font = "Plex",
   ) {
     c.fillStyle = color;
-    c.font = size + "px " + font;
+    c.font = size + "px " + font + ", Sinhala";
     c.textAlign = align;
     c.fillText(s, x, y);
   }
@@ -69,98 +76,85 @@ export function draw(game) {
   }
   text("▲", W / 2, 57, 13, amber, "center");
   if (cfg.fps) text(game.fps + " FPS", W - 28, 32, 13, white, "right");
-  const r = 72;
+  const r = 49;
   c.save();
-  c.translate(103, 100);
-  dot(0, 0, r + 2, "#b9c6a8");
-  dot(0, 0, r, "#26372bdd");
+  c.translate(W / 2, H - r - 15);
+  dot(0, 0, r + 1, b.detected ? amber : "#e0e7de98");
+  dot(0, 0, r, "#182721a3");
   c.clip();
-  const x = p.p.x,
-    z = p.p.z;
-  c.save();
-  c.scale(0.83, 0.83);
-  c.translate(-x, -z);
-  for (let i = -500; i <= 500; i += 25) {
-    rect(i, -500, 0.65, 1000, "#fff2");
-    rect(-500, i, 1000, 0.65, "#fff2");
+  c.shadowBlur = 0;
+  c.strokeStyle = "#ffffff54";
+  c.lineWidth = 0.8;
+  for (let n of [0.33, 0.67, 0.98]) {
+    c.beginPath();
+    c.arc(0, 0, n * r, 0, Math.PI * 2);
+    c.stroke();
   }
-  for (let i = z - 90; i <= z + 90; i += 2)
-    rect(game.world.sim.river(i) - 8, i, 16, 2.4, "#467684");
-  dot(215, 143, 54, "#467684");
-  rect(8, -500, 6, 1000, "#6c7064");
-  rect(-500, 12, 1000, 4, "#97805d");
-  for (const [a, d] of bases) {
-    rect(a - 16, d - 12, 8, 6, "#babc9f");
-    rect(a + 8, d - 12, 8, 6, "#babc9f");
-    text("+", a + 2, d, 20, green);
+  rect(-r, 0, r * 2, 0.85, "#ffffff52");
+  rect(0, -r, 0.85, r * 2, "#ffffff52");
+  for (const ally of b.friends) {
+    const dx = (ally.p.x - p.p.x) * 4.5,
+      dz = (ally.p.z - p.p.z) * 4.5;
+    dot(dx, dz, 4.4, "#0b2533");
+    dot(dx, dz, 3.3, "#5fcbff");
   }
-  for (const a of b.actors)
-    if (a.hp > 0)
-      dot(a.p.x, a.p.z, a.guard ? 3.8 : 2.6, a.guard ? "#ff7352" : amber);
-  for (const o of b.projectiles)
-    if (o.i === 4) dot(o.g.position.x, o.g.position.z, 2, green);
-  c.restore();
-  text("N", 0, -54, 11, white, "center");
+  text("N", 0, -35, 10, white, "center");
   c.rotate(p.yaw);
-  c.fillStyle = white;
+  c.fillStyle = b.detected ? amber : white;
   c.beginPath();
-  c.moveTo(0, -10);
-  c.lineTo(7, 7);
-  c.lineTo(0, 4);
-  c.lineTo(-7, 7);
+  c.moveTo(0, -8);
+  c.lineTo(5, 6);
+  c.lineTo(0, 3);
+  c.lineTo(-5, 6);
+  c.closePath();
   c.fill();
   c.restore();
-  text(region(p.p).name.toUpperCase(), 103, 195, 16, white, "center", "Barlow");
-  c.shadowBlur = 0;
-  rect(27, H - 101, 232, 74, dark);
-  text("+", 41, H - 69, 23, green);
-  text(Math.ceil(p.hp), 68, H - 69, 23);
+  if (b.detected)
+    text(si ? "හඳුනාගෙන ඇත" : "DETECTED", W / 2, H - 123, 12, amber, "center");
   text(
-    ["STANDING", "CROUCHED", "PRONE"][p.stance],
-    242,
-    H - 72,
-    12,
-    white,
-    "right",
-  );
-  rect(42, H - 58, 200, 7, "#565e53");
-  rect(42, H - 58, p.hp * 2, 7, p.hp < 34 ? "#e86e55" : green);
-  rect(42, H - 44, p.energy * 2, 3, white);
-  const i = b.index,
-    a = b.ammo[i],
-    left = W - 274;
-  rect(left, H - 120, 247, 93, dark);
-  text(
-    i < 0 ? "UNARMED" : b.defs[i].title.toUpperCase(),
-    left + 16,
-    H - 92,
-    21,
+    zoneName(region(p.p).name, si).toUpperCase(),
+    23,
+    31,
+    15,
     white,
     "left",
     "Barlow",
   );
+  text("+", 24, H - 39, 18, green);
+  text(Math.ceil(p.hp), 43, H - 39, 17);
+  rect(24, H - 30, 124, 5, "#0a1410aa");
+  rect(24, H - 30, p.hp * 1.24, 5, p.hp < 34 ? "#e86e55" : green);
+  rect(24, H - 21, p.energy * 1.24, 2, white);
+  const i = b.index,
+    a = b.equipped?.ammo,
+    right = W - 23;
+  const stance = (
+    si ? ["සිටගෙන", "නැමී", "බිම වැතිරී"] : ["STAND", "CROUCH", "PRONE"]
+  )[p.stance];
   text(
-    cfg.keys.grenade.replace("Key", "") + "  ×" + b.ammo[5][0],
-    W - 44,
-    H - 92,
-    13,
-    amber,
+    stance + "   /   " + (p.firstPerson ? "1P" : "3P"),
+    right,
+    H - 86,
+    10,
+    white,
     "right",
   );
-  if (a) {
-    text(
-      String(a[0]).padStart(2, "0"),
-      left + 15,
-      H - 46,
-      36,
-      white,
-      "left",
-      "Anton",
-    );
-    text("/ " + a[1], left + 69, H - 47, 16);
-    text(
+  text(
+    i < 0 ? (si ? "නිරායුධ" : "UNARMED") : b.defs[i].title.toUpperCase(),
+    right,
+    H - 66,
+    16,
+    white,
+    "right",
+    "Barlow",
+  );
+  if (a && i !== 6) {
+    text(a[0] + " / " + a[1], right, H - 38, 23, white, "right", "Barlow");
+    const mode =
       b.reload > 0
-        ? "RELOADING"
+        ? si
+          ? "පුරවමින්"
+          : "RELOAD"
         : i < 3
           ? i === 2 || b.mode
             ? "AUTO"
@@ -169,26 +163,15 @@ export function draw(game) {
             ? "PLACE"
             : i === 5
               ? "THROW"
-              : "SINGLE",
-      W - 44,
-      H - 43,
+              : "SINGLE";
+    text(
+      mode + "   G ×" + (b.slots[5]?.ammo[0] ?? 0),
+      right,
+      H - 20,
       11,
       amber,
       "right",
     );
-    c.save();
-    c.translate(W - 91, H - 69);
-    if (i <= 3) {
-      rect(-38, -4, 46, 8, white);
-      rect(4, -2, 34, 3, white);
-      rect(-18, 0, 5, 12, white);
-      rect(-6, 2, 9, 8, white);
-    } else if (i === 4) {
-      rect(-11, -6, 22, 12, white);
-      rect(-8, 4, 2, 6, white);
-      rect(6, 4, 2, 6, white);
-    } else dot(0, 0, 7, white);
-    c.restore();
   }
   c.save();
   c.translate(W / 2, H / 2);
@@ -210,24 +193,47 @@ export function draw(game) {
     }
   }
   c.restore();
-  let msg = b.nearest
-    ? "[" +
-      cfg.keys.use.replace("Key", "") +
-      "]  " +
-      (b.nearest.g
-        ? "Pick up " + b.defs[b.nearest.i].title
-        : "Resupply & save checkpoint")
-    : game.noteTime > 0
-      ? game.note
-      : "";
+  const pickup = b.nearest;
+  const key = cfg.keys.use.replace("Key", "");
+  let msg = game.noteTime > 0 ? game.note : "";
+  if (!msg && pickup && p.aim < 0.1) {
+    if (!pickup.g)
+      msg =
+        "[" +
+        key +
+        "]  " +
+        (si ? "සැපයුම් ලබා ගන්න" : "Resupply & save checkpoint");
+    else if (!b.canTake(pickup))
+      msg =
+        "[" +
+        key +
+        "]  " +
+        (si ? "ගන්න" : "Pick up") +
+        " " +
+        b.defs[pickup.i].title;
+    else
+      msg =
+        "[Tab]  " +
+        b.defs[pickup.i].title +
+        "  /  " +
+        (si ? "ඉඩ නැත" : b.canTake(pickup));
+  }
   if (msg) {
-    let ww = Math.max(245, msg.length * 8 + 36);
-    rect((W - ww) / 2, H - 154, ww, 36, dark);
-    text(msg.toUpperCase(), W / 2, H - 131, 13, white, "center");
+    let ww = Math.max(160, msg.length * 6.8 + 28);
+    rect((W - ww) / 2, H - 162, ww, 25, dark);
+    text(msg.toUpperCase(), W / 2, H - 145, 11, white, "center");
   }
   if (p.hp <= 0) {
     rect(0, 0, W, H, "#10060491");
-    text("REDEPLOYING", W / 2, H / 2 - 40, 43, white, "center", "Anton");
+    text(
+      si ? "යළි පිවිසෙමින්" : "REDEPLOYING",
+      W / 2,
+      H / 2 - 40,
+      43,
+      white,
+      "center",
+      "Anton",
+    );
   }
   c.restore();
 }

@@ -1,112 +1,10 @@
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-const softBox = new RoundedBoxGeometry(1, 1, 1, 2, 0.11);
-const barrel = new T.CylinderGeometry(0.5, 0.5, 1, 16).rotateX(Math.PI / 2);
 import * as T from "three";
 import { joint, part, V } from "./rig.js";
+import { model, softBox } from "./weapons.js";
 import { Actor } from "./ai.js";
 import { bases } from "./world.js";
+import { setupInventory, itemWeight } from "./inventory.js";
 const up = new V(0, 1, 0);
-function model(parent, i) {
-  const g = joint(parent),
-    metal = 0x262822,
-    wood = i === 0 ? 0x70432b : i === 1 ? 0x63422b : 0x49503c;
-  if (i === 5) {
-    part(
-      g,
-      0x58593b,
-      0,
-      0,
-      0,
-      0.13,
-      0.18,
-      0.13,
-      new T.SphereGeometry(0.5, 8, 6),
-    );
-    part(g, metal, 0, 0.097, 0, 0.065, 0.05, 0.061);
-  } else if (i === 4) {
-    part(g, 0x555e36, 0, 0, 0, 0.32, 0.16, 0.09);
-    for (let s of [-1, 1])
-      part(g, metal, s * 0.103, -0.12, 0, 0.02, 0.12, 0.018);
-  } else if (i === 3) {
-    const tube = new T.CylinderGeometry(0.5, 0.5, 1, 10).rotateX(Math.PI * 0.5);
-    part(g, metal, 0, 0, -0.08, 0.118, 0.118, 1.17, tube);
-    part(g, wood, 0, 0, -0.08, 0.141, 0.141, 0.5, tube);
-    part(
-      g,
-      0x67703e,
-      0,
-      0,
-      -0.74,
-      0.175,
-      0.175,
-      0.43,
-      new T.SphereGeometry(0.5, 9, 7),
-    );
-  } else {
-    part(g, metal, 0, 0, -0.16, 0.072, 0.097, 0.419, softBox);
-    part(g, wood, 0, -0.02, 0.176, 0.063, 0.112, 0.29, softBox);
-    part(g, metal, 0, -0.09, -0.035, 0.067, 0.162, 0.065).rotation.x = -0.21;
-    part(g, wood, 0, 0, -0.485, 0.067, 0.078, 0.284, softBox);
-    part(
-      g,
-      metal,
-      0,
-      0.019,
-      -0.675,
-      0.036,
-      0.039,
-      i === 2 ? 0.78 : 0.4,
-      barrel,
-    );
-
-    part(g, metal, 0, 0.047, -0.29, 0.047, 0.036, 0.153, softBox);
-    part(g, metal, 0, 0.038, -0.494, 0.042, 0.041, 0.263, barrel);
-    for (const z of [-0.37, -0.59, -0.625])
-      part(g, metal, 0, 0.01, z, 0.078, 0.102, 0.021, softBox);
-    for (let j = 0; j < 5; j++)
-      part(
-        g,
-        metal,
-        0,
-        0.022,
-        -0.406 - j * 0.036,
-        0.069,
-        0.014,
-        0.013,
-        softBox,
-      );
-    part(g, metal, 0, 0.054, -0.78, 0.024, 0.09, 0.029, softBox);
-    part(
-      g,
-      metal,
-      0,
-      0.105,
-      -0.78,
-      0.038,
-      0.038,
-      0.023,
-      new T.TorusGeometry(0.48, 0.092, 6, 16),
-    );
-    part(g, metal, 0, 0.02, -0.856, 0.046, 0.046, 0.064, barrel);
-    part(g, metal, 0, 0.041, -0.11, 0.058, 0.047, 0.238, barrel);
-    part(g, 0x404338, 0.046, 0.012, -0.165, 0.047, 0.018, 0.028, softBox);
-    for (let side of [-1, 1])
-      part(g, metal, 0.021 * side, 0.076, -0.241, 0.01, 0.024, 0.026, softBox);
-
-    part(
-      g,
-      i === 2 ? wood : metal,
-      0,
-      -0.128,
-      -0.278,
-      i === 2 ? 0.214 : 0.073,
-      0.201,
-      0.121,
-    ).rotation.x = 0.22;
-    if (i === 1) part(g, metal, 0, 0.09, -0.21, 0.062, 0.094, 0.151);
-  }
-  return g;
-}
 export class Combat {
   constructor(game, defs, save) {
     Object.assign(this, {
@@ -114,7 +12,7 @@ export class Combat {
       defs,
       w: game.world,
       p: game.player,
-      index: 0,
+      slot: 0,
       mode: true,
       reload: 0,
       cd: 0,
@@ -125,9 +23,12 @@ export class Combat {
       kits: [],
       kills: save.kills || 0,
     });
-    this.ammo = defs.map((d, i) => save.ammo?.[i] || [d.capacity, d.reserve]);
-    this.guns = defs.map((d, i) => model(this.p.rig.grip, i));
-    this.select(save.index ?? 0);
+    setupInventory(this, save);
+    this.friends = [
+      [-3, 2, "01"],
+      [4, 4, "02"],
+      [-4, 6, "03"],
+    ].map(([x, z, id]) => new Actor(this.w, x, z, "ally", id));
     for (const data of [
       [0.68, -13, "static"],
       [-4, -19, "static"],
@@ -170,47 +71,143 @@ export class Combat {
       }
       this.kits.push(g);
     }
-    for (const item of save.drops || []) this.drop(item.i, new V(...item.xyz));
   }
-  select(i) {
-    if (i >= 0 && this.drops.some((t) => t.i === i))
-      return this.game.say("Weapon dropped · retrieve it with Interact");
-    this.index = i;
+  get index() {
+    return this.slots[this.slot]?.i ?? -1;
+  }
+  get weight() {
+    return this.slots.reduce((sum, item) => sum + itemWeight(item), 0);
+  }
+  get ammo() {
+    return this.defs.map(
+      (_, i) =>
+        (this.index === i
+          ? this.slots[this.slot]
+          : this.slots.find((s) => s?.i === i)
+        )?.ammo ?? [0, 0],
+    );
+  }
+  get equipped() {
+    return this.slots[this.slot];
+  }
+  get nearby() {
+    return this.drops
+      .filter((t) => t.g.position.distanceTo(this.p.p) < 1.92)
+      .sort(
+        (a, b) =>
+          a.g.position.distanceTo(this.p.p) - b.g.position.distanceTo(this.p.p),
+      );
+  }
+  select(slot) {
+    if (slot !== -1 && !this.slots[slot]) return this.game.say("Empty slot");
+    this.slot = slot;
     this.reload = 0;
-    this.guns.forEach((g, j) => {
-      g.visible = j === i;
-      g.position.set(0, 0, 0);
-      g.rotation.set(0, 0, 0);
+    this.mount();
+  }
+  mount() {
+    const { grip, rack, sheath } = this.p.rig;
+    grip.clear();
+    rack.clear();
+    sheath.clear();
+    this.slots.forEach((item, j) => {
+      if (!item) return;
+      const g = item.gun;
+      g.removeFromParent();
+      if (j === this.slot) {
+        grip.add(g);
+        g.position.set(0, 0, 0);
+        g.rotation.set(0, 0, 0);
+      } else if (j < 2 || j === 3) {
+        rack.add(g);
+        const side = j === 0 ? -1 : 1;
+        g.rotation.set(1.56, 0, j === 3 ? 0.12 : -side * 0.34, "ZXY");
+        g.position.set(
+          j === 3 ? -0.238 : side * 0.078,
+          0.065,
+          j === 3 ? 0.378 : 0.452,
+        );
+        if (j === 3) g.position.y = 0.238;
+      } else if (j === 2) {
+        sheath.add(g);
+        g.rotation.set(-1.55, 0, 0);
+        g.position.set(0.153, -0.089, 0.033);
+      }
     });
+    this.p.rig.weapon = this.index;
   }
-  drop(i = this.index, pos) {
-    if (i < 0) return;
-    const g = this.guns[i].clone();
-    g.visible = true;
-    this.w.scene.add(g);
-    if (pos) g.position.copy(pos);
-    else {
-      g.position.copy(this.p.p);
-      g.position.y += 0.26;
-      this.select(-1);
-    }
-    g.rotation.y = 1.35;
-    this.drops.push({ i, g });
+  ground(i, ammo, position) {
+    const g = model(this.w.scene, i);
+    g.rotation.set(0, 1.21, Math.PI / 2, "YXZ");
+    g.position.copy(position);
+    this.drops.push({ i, ammo: [...ammo], g });
   }
-  interact() {
-    const t = this.nearest;
+  drop(slot = this.slot) {
+    const item = this.slots[slot];
+    if (!item) return;
+    const pt = this.p.p.clone();
+    pt.y += 0.124;
+    this.ground(item.i, item.ammo, pt);
+    this.slots[slot] = null;
+    if (slot === this.slot) this.select(-1);
+    else this.mount();
+    this.nearest = this.drops.at(-1);
+  }
+  canTake(t) {
+    if (!this.nearby.includes(t)) return "Move closer";
+    if (this.freeSlot(t.i) < 0) return "Slot occupied";
+    if (this.weight + itemWeight(t) > this.maxWeight + 0.00001)
+      return "Too heavy";
+    return "";
+  }
+  freeSlot(i) {
+    if (i < 3) return [0, 1].find((j) => !this.slots[j]) ?? -1;
+    const j = i === 6 ? 2 : i === 7 ? 3 : i;
+    return this.slots[j] ? -1 : j;
+  }
+  interact(t = this.closest()) {
     if (!t) return;
     if (this.kits.includes(t)) {
+      if (t.position.distanceTo(this.p.p) >= 1.92) return;
       this.p.hp = 100;
-      this.ammo = this.defs.map((d) => [d.capacity, d.reserve]);
+      for (const item of this.slots) {
+        if (!item || item.i === 6) continue;
+        const { capacity, reserve } = this.defs[item.i];
+        const initial = item.ammo;
+        item.ammo = [capacity, reserve];
+        if (this.weight > this.maxWeight) {
+          const unit =
+            itemWeight({ i: item.i, ammo: [1, 0] }) -
+            itemWeight({ i: item.i, ammo: [0, 0] });
+          item.ammo = initial;
+          const count =
+            initial[0] +
+            initial[1] +
+            Math.max(
+              0,
+              Math.floor((this.maxWeight - this.weight + 0.00001) / unit),
+            );
+          item.ammo = [
+            Math.min(count, capacity),
+            Math.max(count - capacity, 0),
+          ];
+        }
+      }
       this.game.checkpoint.copy(this.p.p);
       this.game.checkpoint.y = this.w.sim.height(this.p.p.x, this.p.p.z);
       this.game.save();
       this.game.say("Resupplied  /  Checkpoint saved");
     } else {
+      const reason = this.canTake(t);
+      if (reason) {
+        this.game.say(reason + " · Tab");
+        return false;
+      }
+      const slot = this.freeSlot(t.i);
+      this.slots[slot] = { i: t.i, ammo: t.ammo, gun: t.g };
       this.drops.splice(this.drops.indexOf(t), 1);
-      this.select(t.i);
-      t.g.removeFromParent();
+      this.select(slot);
+      this.nearest = null;
+      return true;
     }
   }
   load() {
@@ -224,6 +221,10 @@ export class Combat {
   strike(actor, damage) {
     if (actor.hurt(damage) && actor.guard) {
       this.kills++;
+      const pt = actor.p.clone();
+      pt.y += 0.119;
+      this.ground(actor.weapon, [actor.mag, 30], pt);
+      actor.gun.visible = false;
       this.game.say("Hostile down");
     }
     this.hit = 0.16;
@@ -266,7 +267,8 @@ export class Combat {
   }
   shoot(i = this.index) {
     if (
-      this.drops.some((t) => t.i === i) ||
+      (i !== this.index && i !== 5) ||
+      (i === 5 && !this.slots[5]) ||
       i < 0 ||
       this.cd > 0 ||
       this.reload ||
@@ -277,6 +279,24 @@ export class Combat {
     const d = this.defs[i],
       ammo = this.ammo[i],
       p = this.p;
+    if (i === 6) {
+      this.cd = d.delay;
+      this.p.rig.slash = 0.38;
+      const origin = p.p.clone().addScaledVector(up, p.height * 0.68);
+      const hit = this.actors
+        .filter((a) => a.hp > 0)
+        .map((a) => ({ a, v: a.bounds().getCenter(new V()).sub(origin) }))
+        .filter(
+          ({ v }) =>
+            v.length() < d.range &&
+            v.clone().normalize().dot(p.forward) > 0.56 &&
+            this.w.trace(origin, v.clone().normalize(), v.length()).d >=
+              v.length() - 0.04,
+        )
+        .sort((a, b) => a.v.length() - b.v.length())[0];
+      if (hit) this.strike(hit.a, d.damage);
+      return;
+    }
     if (!ammo[0]) {
       this.cd = 0.35;
       this.game.sound.play("empty");
@@ -303,10 +323,13 @@ export class Combat {
       )
         aim.copy(intersection);
 
-    const shoulder = p.p.clone().addScaledVector(up, p.height * 0.71);
-    const start = shoulder.clone().addScaledVector(p.forward, 0.72);
-    start.x += Math.cos(p.yaw) * 0.18;
-    start.z += Math.sin(p.yaw) * 0.18;
+    const shoulder = p.rig.shoulder();
+    if (i <= 3 || i === 7) p.rig.align(aim);
+    const start =
+      i === 5
+        ? p.rig.arms[1].fore.localToWorld(new V(0, -0.31, 0))
+        : this.equipped.gun.getObjectByName("muzzle").getWorldPosition(new V());
+
     const v = start.clone().sub(shoulder),
       len = v.length();
     const obstruction = this.w.trace(shoulder, v.normalize(), len, 0.055);
@@ -327,32 +350,42 @@ export class Combat {
       )
         return this.game.say("Placement obstructed");
     } else if (obstruction.d < len) {
-      start.copy(shoulder);
-      aim.copy(obstruction.point);
+      this.game.say("Muzzle blocked");
+      return;
     }
     ammo[0]--;
     this.cd = d.delay;
     p.kick = Math.min(0.15, p.kick + d.kick);
     p.pitch = Math.min(1, p.pitch + d.kick * 0.12);
     const line = aim.sub(start).normalize();
+    if (i < 4 || i === 7)
+      for (const a of this.actors)
+        if (a.guard && a.hp > 0 && a.p.distanceTo(p.p) < 38) a.hear(p.p);
     if (i > 2) {
-      let g = this.guns[i].clone();
+      let g =
+        i === 3 || i === 7
+          ? new T.Mesh(
+              new T.SphereGeometry(1, 10, 7),
+              this.equipped.gun.children[2].material,
+            )
+          : this.slots[i].gun.clone();
+      g.rotation.set(0, 0, 0);
       g.visible = true;
       this.w.scene.add(g);
       g.position.copy(start);
-      if (i === 3) {
-        g.scale.setScalar(0.52);
+      if (i === 3 || i === 7) {
+        g.scale.set(0.071, 0.071, i === 3 ? 0.24 : 0.071);
         g.lookAt(start.clone().sub(line));
       }
       this.projectiles.push({
         g,
         i,
         v: line
-          .multiplyScalar(i === 3 ? 44 : 16)
+          .multiplyScalar(i === 3 ? 44 : i === 7 ? 33 : 16)
           .addScaledVector(up, i === 5 ? 5 : 0),
-        life: i === 5 ? 2.6 : i === 3 ? 4 : 240,
+        life: i === 5 ? 2.6 : i === 3 || i === 7 ? 4 : 240,
       });
-      this.game.sound.play(i === 3 ? "heavy" : "reload");
+      this.game.sound.play(i === 3 || i === 7 ? "heavy" : "reload");
       return;
     }
     let { point, d: distance } = this.w.trace(start, line, d.range),
@@ -399,14 +432,19 @@ export class Combat {
   tick(dt) {
     this.cd -= dt;
     this.hit -= dt;
-    if (this.index >= 0) {
-      const gun = this.guns[this.index];
+    if (this.index >= 0 && this.p.hp > 0) {
+      const gun = this.equipped.gun;
       const t =
         this.reload > 0
           ? Math.sin((Math.PI * this.reload) / this.defs[this.index].reload)
           : 0;
       gun.rotation.z = -0.88 * t;
-      gun.position.y = -0.17 * t;
+      gun.position.y = -0.08 * t;
+      if ((this.index < 4 || this.index === 7) && !this.game.keys.free) {
+        const p = this.p;
+        const aim = this.w.trace(p.camera.position, p.forward, 150).point;
+        this.p.rig.align(aim);
+      }
     }
     if (this.reload > 0 && (this.reload -= dt) <= 0) {
       let a = this.ammo[this.index],
@@ -424,6 +462,12 @@ export class Combat {
     )
       this.shoot();
     for (const a of this.actors) a.tick(dt, this.game);
+    for (const ally of this.friends) ally.tick(dt, this.game);
+    this.detected = this.actors.some((a) => a.hp > 0 && a.sees);
+    if (this.mission === 1 && this.p.p.distanceTo(this.kits[1].position) < 8) {
+      this.mission = 2;
+      this.game.say("Objective reached");
+    }
     for (let n = this.projectiles.length - 1; n >= 0; n--) {
       const o = this.projectiles[n],
         { g, i, v } = o,
@@ -444,20 +488,20 @@ export class Combat {
               a.p.distanceTo(p) - 0.1,
         );
       else {
-        v.y -= dt * (i === 5 ? 13 : 1.1);
+        v.y -= dt * (i === 5 ? 13 : i === 7 ? 9.8 : 1.1);
         const travel = v.length() * dt,
           dir = v.clone().normalize();
         const hit = this.w.trace(p, dir, travel + 0.1, 0.055);
         if (hit.d < travel + 0.1) {
           p.addScaledVector(dir, Math.max(0, hit.d - 0.12));
-          if (i === 3) boom = true;
+          if (i === 3 || i === 7) boom = true;
           else {
             v.set(0, Math.max(0, -v.y * 0.27), 0);
             if (p.y < this.w.sim.height(p.x, p.z) + 0.19) v.y = 0;
           }
         } else p.addScaledVector(v, dt);
         if (
-          i === 3 &&
+          (i === 3 || i === 7) &&
           this.actors.some(
             (a) => a.hp > 0 && a.bounds().distanceToPoint(p) < 0.45,
           )
@@ -470,8 +514,19 @@ export class Combat {
         this.projectiles.splice(n, 1);
       }
     }
-    this.nearest = [...this.drops, ...this.kits].find(
-      (t) => (t.g || t).position.distanceTo(this.p.p) < 1.92,
-    );
+    this.nearest = this.closest();
+  }
+  closest() {
+    const near = this.nearby;
+    const kit = this.kits.find((t) => t.position.distanceTo(this.p.p) < 1.92);
+    const usable = near.find((t) => !this.canTake(t));
+    if (
+      kit &&
+      (!usable ||
+        kit.position.distanceTo(this.p.p) <
+          usable.g.position.distanceTo(this.p.p))
+    )
+      return kit;
+    return usable ?? near[0];
   }
 }

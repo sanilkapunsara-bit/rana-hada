@@ -38,17 +38,61 @@ const tick = (n) => {
 for (let i = 0; i < 49; i++) w.stream(p.p, 1);
 tick(3);
 const [a, b, m, guard] = c.actors;
+assert.equal(p.rig.rack.children.length, 1);
+assert.equal(p.rig.sheath.children[0], c.slots[2].gun);
+c.select(1);
+assert.equal(p.rig.rack.children[0], c.slots[0].gun);
+c.select(0);
+const pk = c.nearby.find((t) => t.i === 2),
+  rocket = c.nearby.find((t) => t.i === 3),
+  gl = c.nearby.find((t) => t.i === 7);
+assert.equal(c.canTake(pk), "Slot occupied");
+assert(c.interact(rocket));
+assert.equal(c.canTake(gl), "Slot occupied");
+c.drop(1);
+assert.equal(c.canTake(pk), "Too heavy");
+assert.equal(c.interact(pk), false);
+assert(c.nearby.includes(pk));
+c.drop(3);
+assert(c.interact(pk));
+assert.equal(c.slots[1].i, 2);
+c.drop(1);
+assert(c.interact(c.nearby.find((t) => t.i === 1)));
+assert(c.interact(gl));
+c.shoot();
+assert.equal(c.projectiles[0].i, 7);
+assert(
+  c.projectiles[0].g.position.distanceTo(
+    c.equipped.gun.getObjectByName("muzzle").getWorldPosition(new Vector3()),
+  ) < 1e-6,
+);
+tick(180);
+assert(!c.projectiles.length);
+c.drop(3);
+c.select(0);
+let tracer;
+g.effect = (from, to, color) => {
+  if (color === 0xffdb84) tracer = from.clone();
+};
+
 const x = m.p.x;
 const wall = w.add(0, 1, -0.44, 0.65, 2, 0.13);
 c.shoot();
 assert.equal(a.hp, 36, "muzzle blocked despite clear view");
+assert(!tracer);
 w.remove(wall);
 tick(30);
 assert.notEqual(m.p.x, x);
 c.shoot();
 assert(a.hp <= 0);
+assert(
+  tracer.distanceTo(
+    c.equipped.gun.getObjectByName("muzzle").getWorldPosition(new Vector3()),
+  ) < 1e-6,
+);
 tick(156);
 assert(a.hp > 0);
+assert.equal(c.interact(c.nearby.find((t) => t.i === 3)), true);
 c.select(3);
 c.shoot();
 assert.equal(c.projectiles.length, 1);
@@ -63,6 +107,7 @@ tick(40);
 assert.equal(c.projectiles.length, 0, "grenade timed detonation");
 guard.p.set(0, 0, -26);
 guard.alert = 0;
+guard.rig.root.rotation.y = Math.PI;
 guard.state = "idle";
 guard.timer = 2;
 const cover = w.add(0, 1, -6, 4, 3, 0.3);
@@ -82,6 +127,18 @@ guard.p.set(0, 0, -2);
 tick(1);
 assert.equal(c.projectiles.length, 0, "mine triggers");
 assert(guard.hp <= 0, "mine damage");
+assert(!guard.gun.visible);
+const dropped = c.drops.at(-1);
+assert.equal(dropped.i, guard.weapon);
+assert.equal(dropped.ammo[0], guard.mag);
+p.p.copy(guard.p);
+assert.equal(c.canTake(dropped), "Slot occupied");
+c.drop(1);
+assert(c.interact(dropped));
+assert(!c.drops.includes(dropped));
+assert.equal(c.equipped.gun, dropped.g);
+assert(c.weight <= c.maxWeight);
+p.p.set(0, 0, 0);
 g.hurt(300);
 assert(p.hp === 0);
 tick(184);

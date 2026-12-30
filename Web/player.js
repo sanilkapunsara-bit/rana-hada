@@ -109,7 +109,9 @@ export class Player {
         Math.cos(-this.facing - rot.y),
       ) *
       (1 - Math.exp(-17 * dt));
+    if (!this.freeLook && !this.returnLook && armed) rot.y = -this.facing;
     this.speed = Math.hypot(v.x, v.z);
+    this.rig.strafe = (v.x * cs + v.z * sn) / Math.max(1, this.speed);
     this.rig.pose(
       dt,
       this.speed,
@@ -158,18 +160,39 @@ export class Player {
     c.position
       .copy(pivot)
       .addScaledVector(delta, Math.max(0, this.distance - 0.06));
+    if (this.firstPerson) {
+      c.position.copy(pivot);
+      c.position.y +=
+        Math.sin(2 * this.rig.phase) * Math.min(0.024, this.speed * 0.004);
+    }
     c.position.y = Math.max(
       w.sim.height(c.position.x, c.position.z) + 0.19,
       c.position.y,
     );
     c.fov = w.sim.approach(
       c.fov,
-      this.hp <= 0 ? 69 : 56 - a * 20 + (this.sprinting ? 7 : 0),
+      this.hp <= 0
+        ? 69
+        : this.firstPerson
+          ? 72 - a * 30
+          : 56 - a * 20 + (this.sprinting ? 7 : 0),
       10,
       dt,
     );
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
-    this.rig.root.visible = this.distance > 0.58;
+    this.rig.root.visible = this.firstPerson || this.distance > 0.58;
+    this.rig.view = this.firstPerson ? c : null;
+    for (const part of [
+      this.rig.rack,
+      this.rig.head,
+      ...this.rig.legs.map((l) => l.thigh),
+      ...this.rig.hips.children.filter((o) => o.isMesh),
+      ...this.rig.chest.children.filter((o) => o.isMesh),
+    ])
+      part.visible = !this.firstPerson;
+    this.rig.rack.visible =
+      !this.firstPerson && a < 0.35 && this.distance > 1.48;
+    this.rig.zoom = a;
   }
 }
