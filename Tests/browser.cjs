@@ -140,7 +140,11 @@ async function run(browser) {
       ]),
     );
     assert.equal(await read(() => testGame.cfg.dist), 3.6);
-    assert(await read(() => testGame.player.rig.skin.isSkinnedMesh));
+    assert(
+      await read(() =>
+        testGame.player.rig.skin.children.some((m) => m.isSkinnedMesh),
+      ),
+    );
     await page.waitForFunction(() => testGame.sound.clips.size === 6);
     assert.equal(await read(() => testGame.cfg.music), 0.37);
     assert(
@@ -187,6 +191,7 @@ async function run(browser) {
     await until(() => testGame.combat.reload === 0);
     assert.equal(await read(() => testGame.combat.ammo[0][0]), 30);
     await page.keyboard.press("Tab");
+    await until(() => testGame.sound.ctx.state === "running");
     await page.locator(".mapItem").click();
     await until(() => testGame.mapOpen && !testGame.paused);
     await page.keyboard.press("m");
@@ -234,14 +239,26 @@ async function run(browser) {
     await until(() => testGame.combat.nearest?.g !== undefined);
     await page.keyboard.press("f");
     assert.equal(await read(() => testGame.combat.index), 0);
-    await page.keyboard.press("q");
+    await page.keyboard.press("t");
     assert.equal(await read(() => testGame.player.side), -1);
-    await page.keyboard.press("q");
+    await page.keyboard.press("t");
     for (const mode of ["SAFE", "SINGLE", "BURST", "AUTO"]) {
       await page.keyboard.press("c");
       assert.equal(await read(() => testGame.combat.mode), mode);
     }
-    await page.keyboard.press("b");
+    for (const [key, sign] of [
+      ["q", -1],
+      ["e", 1],
+    ]) {
+      await page.keyboard.down(key);
+      await page.waitForFunction(
+        (sign) => testGame.player.lean * sign > 0.6,
+        sign,
+      );
+      await page.keyboard.up(key);
+      await until(() => Math.abs(testGame.player.lean) < 0.08);
+    }
+    await page.keyboard.press("z");
     assert.equal(await read(() => testGame.player.stance), 1);
     await page.keyboard.press("z");
     assert.equal(await read(() => testGame.player.stance), 2);
@@ -251,6 +268,10 @@ async function run(browser) {
     await page.keyboard.down("w");
     await until(() => testGame.player.p.z < -2);
     await page.keyboard.up("w");
+    await until(() => testGame.player.grounded && testGame.player.speed === 0);
+    const stopped = await read(() => testGame.player.p.z);
+    await page.waitForTimeout(350);
+    assert.equal(await read(() => testGame.player.p.z), stopped);
     await page.keyboard.press("Tab");
     await page.waitForSelector("dialog[open]");
     assert(await read(() => testGame.paused));

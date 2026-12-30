@@ -95,7 +95,7 @@ fs.mkdirSync(".local", { recursive: true });
     await shot("lakeOff");
     await p.evaluate(() => {
       const g = testGame;
-      g.time = 430;
+      g.time = 1450;
       g.player.p.set(0, 0, 0);
       g.cfg.grade = 1;
       g.cfg.shafts = true;

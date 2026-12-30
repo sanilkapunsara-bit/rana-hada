@@ -130,6 +130,8 @@ export function sky(fog) {
       depthWrite: false,
       uniforms: {
         day: { value: 1 },
+        storm: { value: 0 },
+        clock: { value: 0 },
         sun: { value: new T.Vector3() },
         fog: { value: fog },
         pano: { value: texture("sky.webp") },
@@ -137,7 +139,7 @@ export function sky(fog) {
       vertexShader:
         "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader: `
- varying vec3 v;uniform float day;uniform vec3 sun,fog;uniform sampler2D pano;
+ varying vec3 v;uniform float day,storm,clock;uniform vec3 sun,fog;uniform sampler2D pano;
  float hash(float x){return fract(sin(x*39.23)*7231.1);}
  float noise(float x){return mix(hash(floor(x)),hash(floor(x)+1.),smoothstep(0.,1.,fract(x)));}
  float ridge(float a){
@@ -151,9 +153,11 @@ export function sky(fog) {
  vec2 uv=vec2(.5+a/6.28318,.5+y/3.14159);
  vec2 dx=dFdx(uv),dy=dFdy(uv);
  dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+ uv.x=fract(uv.x+clock*.00059);
  vec3 clouds=textureGrad(pano,uv,dx,dy).rgb;
+ clouds=mix(clouds,vec3(.26,.31,.34)*(.68+.78*dot(clouds,vec3(.33))),storm*.93);
  vec3 col=mix(fog,mix(vec3(.011,.019,.039),clouds*1.16,day),smoothstep(-.12,.45,y));
- col+=vec3(1.,.73,.36)*(pow(q,9.)*.41+pow(q,170.)*.75+pow(q,2300.)*7.)*day;
+ col+=(1.-storm)*vec3(1.,.73,.36)*(pow(q,9.)*.41+pow(q,170.)*.75+pow(q,2300.)*7.)*day;
  for(int i=0;i<3;i++){
   float j=float(i),b=sin(a*2.+j)*1.52+cos(a*4.-j)*.75+7.*j;
   float h=(.117+ridge(b)*1.08)*(.91-.21*j)+.005*noise(b*73.);
@@ -162,6 +166,7 @@ export function sky(fog) {
   float haze=.74-.245*j+.11*q+.19*(1.-smoothstep(.0,h,y));
   col=mix(col,mix(c,fog,min(.97,haze)),1.-smoothstep(h-.002,h+.002,y));
  }
+ col=mix(col,fog,storm*.73*(1.-smoothstep(.06,.37,y)));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`,

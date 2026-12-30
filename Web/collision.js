@@ -65,15 +65,22 @@ export class Collision {
       out = new V(),
       tmp = new Box3();
     let d = max;
-    for (const b of this.solids) {
-      if (b.distanceToPoint(p) > d + r) continue;
-      const box = r ? tmp.copy(b).expandByScalar(r) : b;
-      if (box.containsPoint(p)) {
-        d = 0;
-        break;
-      }
-      if (ray.intersectBox(box, out)) d = Math.min(d, p.distanceTo(out));
-    }
+    // Query only cells touched by the swept segment, including camera radius.
+    const end = ray.at(max, new V());
+    this.each(
+      { x: Math.min(p.x, end.x) - r, z: Math.min(p.z, end.z) - r },
+      { x: Math.max(p.x, end.x) + r, z: Math.max(p.z, end.z) + r },
+      (key) =>
+        this.cells.get(key)?.forEach((b) => {
+          if (!d || b.distanceToPoint(p) > d + r) return;
+          const box = r ? tmp.copy(b).expandByScalar(r) : b;
+          if (box.containsPoint(p)) {
+            d = 0;
+            return;
+          }
+          if (ray.intersectBox(box, out)) d = Math.min(d, p.distanceTo(out));
+        }),
+    );
     for (let s = 0; s < d; s += 0.24) {
       ray.at(s, out);
       if (out.y - r < this.sim.height(out.x, out.z)) {

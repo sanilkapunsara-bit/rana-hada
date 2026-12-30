@@ -74,9 +74,23 @@ export class Player {
     } else this.facing = this.yaw;
     const sn = Math.sin(this.facing),
       cs = Math.cos(this.facing);
-    const accel = this.grounded ? 13 : 3;
+    const accel = this.grounded ? 16 : 3;
     v.x = m.approach(v.x, (x * cs + z * sn) * speed, accel, dt);
     v.z = m.approach(v.z, (x * sn - z * cs) * speed, accel, dt);
+    if (this.grounded) {
+      // Release the input axis even if another direction is still held.
+      const sideSpeed = x ? v.x * cs + v.z * sn : 0,
+        forwardSpeed = z ? v.x * sn - v.z * cs : 0;
+      v.x = sideSpeed * cs + forwardSpeed * sn;
+      v.z = sideSpeed * sn - forwardSpeed * cs;
+    }
+    this.lean = m.approach(
+      this.lean || 0,
+      this.sprinting ? 0 : Number(!!k.leanRight) - Number(!!k.leanLeft),
+      13,
+      dt,
+    );
+    this.rig.lean = this.lean;
     for (const axis of ["x", "z"]) {
       const before = p[axis];
       p[axis] = M.clamp(before + v[axis] * dt, -499.5, 499.5);
@@ -129,7 +143,7 @@ export class Player {
     const { camera: c, aim: a, world: w } = this;
     this.kick *= Math.exp(-dt * 9);
     const pitch = this.pitch + this.kick;
-    c.rotation.set(pitch, -this.yaw, 0, "YXZ");
+    c.rotation.set(pitch, -this.yaw, -(this.lean || 0) * 0.115, "YXZ");
     c.getWorldDirection(this.forward);
     this.eye = w.sim.approach(
       this.eye ?? 1.57,
@@ -139,9 +153,19 @@ export class Player {
     );
     const pivot = this.p.clone();
     pivot.y += this.eye;
+    const shift = new V(
+      Math.cos(this.yaw),
+      0,
+      Math.sin(this.yaw),
+    ).multiplyScalar(this.lean < 0 ? -1 : 1);
+    const reach = Math.abs(this.lean || 0) * 0.38;
+    if (reach)
+      pivot.addScaledVector(shift, w.trace(pivot, shift, reach, 0.12).d);
+    this.sightPivot = pivot.clone();
     this.offset = w.sim.approach(
       this.offset ?? 0.71,
-      this.side * (0.84 - a * 0.4),
+      M.lerp(this.side, this.lean < 0 ? -1 : 1, Math.abs(this.lean || 0)) *
+        (0.84 - a * 0.4),
       11,
       dt,
     );

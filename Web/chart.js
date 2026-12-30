@@ -1,3 +1,4 @@
+import { sites } from "./front.js";
 import { bases, zones, houses } from "./world.js";
 export const namesSI = [
   "ගැමුණු කඳවුර",
@@ -9,6 +10,7 @@ export const namesSI = [
   "මුදුන් මුරපොළ",
 ];
 export function zoneName(name, si) {
+  if (/^(HQ|P[0-9])/.test(name)) return name;
   return si ? (namesSI[zones.indexOf(name)] ?? "කඳුකර වනාන්තරය") : name;
 }
 function terrain(sim) {
@@ -129,6 +131,34 @@ export function chart(game, c, W, H) {
   }
   c.shadowColor = "#101812";
   c.shadowBlur = 3;
+  for (const s of sites) {
+    const u = pt(s.x),
+      v = pt(s.z);
+    c.strokeStyle = s.major ? "#ffb27e" : "#fff6d3";
+    c.lineWidth = s.major ? 2 : 1;
+    c.strokeRect(u - 4, v - 4, 8, 8);
+    if (s.major) {
+      label(s.id, u, v - 9, 12, "#ffdfad", "center");
+      for (const [dz, color] of [
+        [11, "#b94c29"],
+        [23, "#ed8754"],
+        [40, "#69caff"],
+      ]) {
+        c.fillStyle = color;
+        c.fillRect(u - side * 0.019, pt(s.z + dz), side * 0.038, 2);
+      }
+      const drone = b.front.sectors.find((q) => q.id === s.id)?.drone;
+      if (drone)
+        label(
+          "✣",
+          pt(drone.position.x),
+          pt(drone.position.z),
+          14,
+          "#ffe2bd",
+          "center",
+        );
+    }
+  }
   bases.forEach(([a, z], i) => {
     const u = pt(a),
       v = pt(z);
@@ -145,7 +175,11 @@ export function chart(game, c, W, H) {
   c.lineWidth = 3;
   c.strokeRect(-7, -7, 14, 14);
   c.restore();
-  for (const ally of game.campaign.solo ? [] : b.friends) {
+  for (const ally of [
+    ...(game.campaign.solo ? [] : b.friends),
+    ...b.front.allies,
+  ]) {
+    if (ally.sentry && ally.hp <= 0) continue;
     c.beginPath();
     const dx = ally.p.x - p.p.x,
       dz = ally.p.z - p.p.z;
@@ -214,6 +248,28 @@ export function chart(game, c, W, H) {
     b.friends.forEach((f, i) =>
       label(f.id + "    " + coordinate(f.p), 0, 273 + i * 24, 15, "#69caff"),
     );
+  if (side > 475) {
+    label(
+      si ? "□ මුරපොළ   HQ බලකොටුව" : "□  Post     HQ  Stronghold",
+      0,
+      363,
+      14,
+    );
+    label(
+      si ? "නිල්  /  මිතුරු ආරක්ෂාව" : "Blue  /  Friendly line",
+      0,
+      384,
+      13,
+      "#69caff",
+    );
+    label(
+      si ? "රතු  /  සතුරු ආරක්ෂාව" : "Red   /  Defence belts",
+      0,
+      405,
+      13,
+      "#ffb27e",
+    );
+  }
   label("N ↑   /   100 m", 0, side - 62, 14);
   label(
     game.cfg.keys.map.replace("Key", "") + "    " + (si ? "වසන්න" : "CLOSE MAP"),

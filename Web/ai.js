@@ -212,11 +212,11 @@ export class Actor {
         });
     }
     const a = this.enemy,
-      engage = a?.hp > 0;
+      engage = a?.hp > 0 && !game.campaign?.stealth;
     this.rig.pose(
       dt,
       speed,
-      this.cover && !speed ? 1 : player.stance,
+      player.stance || (this.cover && !speed ? 1 : 0),
       engage,
       true,
       false,
@@ -244,12 +244,67 @@ export class Actor {
       if (a.hp <= 0) game.radio?.say("down", false);
     }
   }
+  defend(dt, game) {
+    const eye = this.p.clone().add(new V(0, 1.42, 0));
+    if ((this.scan = (this.scan || 0) - dt) <= 0) {
+      this.scan = 0.28 + Math.random() * 0.23;
+      this.opponent = this.sector.team
+        .filter(
+          (a) =>
+            a.sentry !== this.sentry && a.hp > 0 && this.p.distanceTo(a.p) < 49,
+        )
+        .sort((a, b) => this.p.distanceTo(a.p) - this.p.distanceTo(b.p))
+        .find((a) => {
+          const v = a.p
+              .clone()
+              .add(new V(0, 1.23, 0))
+              .sub(eye),
+            d = v.length();
+          return this.w.trace(eye, v.normalize(), d).d >= d - 0.05;
+        });
+    }
+    const a = this.opponent;
+    if (!a || a.hp <= 0) {
+      const goal = this.home.clone();
+      goal.x += Math.sin(this.phase * 0.5) * 3;
+      const speed = this.moveTo(goal, 1.5, dt);
+      this.rig.pose(dt, speed, 0, false, true, false, 0);
+      return;
+    }
+    const goal = a.p.clone().add(new V(0, a.stance ? 1 : 1.28, 0));
+    this.rig.root.rotation.y = Math.atan2(this.p.x - goal.x, this.p.z - goal.z);
+    this.stance = this.cool > 0.65 ? 1 : 0;
+    this.rig.pose(dt, 0, this.stance, true, true, false, 0);
+    this.rig.align(goal);
+    if (this.cool > 0) return;
+    this.cool = 0.65 + Math.random() * 0.95;
+    const muzzle = this.gun.getObjectByName("muzzle").getWorldPosition(new V()),
+      v = goal.sub(muzzle),
+      d = v.length();
+    if (this.w.trace(muzzle, v.normalize(), d).d < d - 0.08) return;
+    game.fx?.shot(this.gun);
+    game.sound.play(
+      "shot",
+      0.32 * Math.max(0.03, 1 - this.p.distanceTo(game.player.p) / 95),
+    );
+    game.effect(
+      muzzle,
+      muzzle.clone().addScaledVector(v, 0.11),
+      0xffbc58,
+      0.04,
+      0.035,
+    );
+    if (Math.random() < 0.32 && a.hurt(23)) {
+      a.timer = 12 + Math.random() * 9;
+      a.gun.visible = false;
+    }
+  }
   tick(dt, game) {
     const { p, w, rig } = this,
       player = game.player,
       d = p.distanceTo(player.p);
     rig.root.visible = d < 112;
-    if (this.friendly && game.campaign?.solo) {
+    if (this.friendly && !this.sentry && game.campaign?.solo) {
       rig.root.visible = false;
       this.p.copy(player.p);
       return;
@@ -259,7 +314,7 @@ export class Actor {
       this.sees = false;
       return;
     }
-    if (this.friendly) {
+    if (this.friendly && !this.sentry) {
       this.replan -= dt;
       this.follow(dt, game);
       return;
@@ -271,11 +326,15 @@ export class Actor {
     this.phase += dt;
     this.replan -= dt;
     if (this.hp <= 0) {
-      if (this.guard) rig.pose(dt, 0, 0, false, true, false, 0, true);
+      if (this.guard || this.sentry)
+        rig.pose(dt, 0, 0, false, true, false, 0, true);
       else rig.root.rotation.x = Math.max(-1.5, rig.root.rotation.x - dt * 6);
-      if (this.timer <= 0 && (!this.guard || (d > 20 && !this.missionGuard))) {
-        this.hp = this.guard ? 100 : 36;
-        if (this.guard) {
+      if (
+        this.timer <= 0 &&
+        (this.line || !this.guard || (d > 20 && !this.missionGuard))
+      ) {
+        this.hp = this.guard || this.sentry ? 100 : 36;
+        if (this.guard || this.sentry) {
           this.gun.visible = true;
           this.mag = this.weapon === 2 ? 80 : 30;
         }
@@ -286,18 +345,28 @@ export class Actor {
       }
       return;
     }
+    if (
+      this.line &&
+      (this.sentry || (!(this.alert > 0) && d > 34 && this.rank < 7))
+    ) {
+      this.defend(dt, game);
+      return;
+    }
     if (!this.guard) {
       if (this.kind === "slider") p.x = this.home.x + Math.sin(this.phase) * 3;
       return;
     }
-    if (d > 76) return;
+    if (d > 76) {
+      rig.pose(dt, 0, 0, false, true, false, 0);
+      return;
+    }
     const origin = p.clone();
     origin.y += [1.41, 1.02, 0.45][this.stance || 0];
     if (this.footNoise > 0) this.footNoise -= dt;
     if (
       player.speed > 1 &&
       player.grounded &&
-      d < (player.sprinting ? 17 : player.stance ? 3 : 8) &&
+      d < (player.sprinting ? 22 : player.stance ? 4 : 10) &&
       !(this.footNoise > 0)
     ) {
       this.hear(player.p);
@@ -327,21 +396,35 @@ export class Actor {
       Math.cos(rig.root.rotation.y) * v.z;
     const detects =
       d < 6 ||
-      (facing > -0.15 &&
-        d < (player.stance === 2 ? 13 : player.stance === 1 ? 22 : 32)) ||
+      (facing > -0.27 &&
+        d < (player.stance === 2 ? 14 : player.stance === 1 ? 26 : 39)) ||
       (this.alert > 0 && d < 49);
     const los = detects && w.trace(origin, v, length).d >= length - 0.04;
+    if (this.missionGuard && game.campaign?.story) {
+      this.suspicion = Math.max(
+        0,
+        Math.min(
+          1,
+          (this.suspicion || 0) +
+            dt * (los ? 1.3 - player.stance * 0.32 : -0.42),
+        ),
+      );
+      if (los && this.suspicion < 1 && !this.alert) {
+        rig.pose(dt, 0, 0, false, true, false, 0);
+        return;
+      }
+    }
     this.sees = los;
     if (los) {
       if (!this.alert) game.radio?.say("alert", false);
       if (!(this.radio > 0)) {
         for (const other of game.combat.actors)
-          if (other !== this && other.p.distanceTo(p) < 24 && !other.sees)
+          if (other !== this && other.p.distanceTo(p) < 32 && !other.sees)
             other.hear(player.p);
         this.radio = 1.6;
       }
       this.radio -= dt;
-      this.alert = 4;
+      this.alert = 8;
       this.last = player.p.clone();
     } else this.alert = Math.max(0, (this.alert || 0) - dt);
     let speed = 0,
@@ -350,7 +433,7 @@ export class Actor {
       rig.pose(dt, 0, 1, false, true, false, 0);
       return;
     }
-    if (los && d < 22) {
+    if (los && d < (this.sector ? 36 : 24)) {
       this.state = "attack";
       rig.root.lookAt(goal.x, p.y, goal.z);
       rig.root.rotateY(Math.PI);
@@ -391,7 +474,8 @@ export class Actor {
         )
           return;
         this.mag--;
-        this.cool = 0.92 + Math.random() * 0.6;
+        this.volley = ((this.volley || 0) + 1) % 3;
+        this.cool = this.volley ? 0.19 : 0.96 + Math.random() * 0.52;
         game.sound.play("shot", 0.39);
         game.fx?.shot(this.gun);
         game.effect(
@@ -401,14 +485,28 @@ export class Actor {
           0.03,
           0.027,
         );
-        if (Math.random() < 0.74 - d * 0.008 - player.speed * 0.024)
+        if (
+          Math.random() <
+          0.48 - d * 0.007 - player.speed * 0.022 - player.stance * 0.04
+        )
           game.hurt(7 + Math.random() * 6);
       }
     } else {
       if (this.alert > 0) {
-        target = this.last || player.p;
-        speed = 3.05;
+        target = (this.last || player.p).clone();
+        if (this.rank % 3 && d > 9) {
+          const side = this.rank % 2 ? 1 : -1;
+          target.x += v.z * side * 6;
+          target.z -= v.x * side * 6;
+        }
+        speed = 4.28;
         this.state = "chase";
+      } else if (this.state === "chase") {
+        this.state = "search";
+        this.timer = 3;
+        this.path = [];
+      } else if (this.state === "search" && this.timer > 0) {
+        rig.root.rotation.y += Math.sin(this.phase * 3) * dt * 2;
       } else if (this.timer <= 0) {
         this.state = this.state === "patrol" ? "idle" : "patrol";
         this.timer = this.state === "idle" ? 1.6 : 4.5;

@@ -86,7 +86,11 @@ export function draw(game) {
   }
   rect(-r, 0, r * 2, 0.85, "#211d1fa3");
   rect(0, -r, 0.85, r * 2, "#211d1fa3");
-  for (const ally of game.campaign?.solo ? [] : b.friends) {
+  for (const ally of [
+    ...(game.campaign?.solo ? [] : b.friends),
+    ...b.front.allies,
+  ]) {
+    if (ally.sentry && ally.hp <= 0) continue;
     const dx = (ally.p.x - p.p.x) * 4.5,
       dz = (ally.p.z - p.p.z) * 4.5;
     dot(dx, dz, 4.9, "#143957");

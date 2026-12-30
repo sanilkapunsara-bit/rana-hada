@@ -1,6 +1,8 @@
 # Browser game asset credits
 
-## Models
+See [Field equipment and uniforms](FIELD.md) for the current operator, guard and weapon credits, including noncommercial restrictions. The woodland pattern is the supplied cammo.png.
+
+## Original library
 
 These five GLB files are distributed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The browser applies the following changes at runtime.
 

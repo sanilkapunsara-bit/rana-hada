@@ -147,7 +147,9 @@ export const soil = new T.MeshStandardMaterial({
   normalScale: new T.Vector2(0.8, 0.8),
   side: T.DoubleSide,
 });
+export const saturation = { value: 0 };
 soil.onBeforeCompile = (s) => {
+  s.uniforms.wetness = saturation;
   s.uniforms.scrub = { value: scrub };
   s.vertexShader =
     "varying vec3 wp;\n" +
@@ -156,7 +158,7 @@ soil.onBeforeCompile = (s) => {
       "#include <begin_vertex>\nwp=position;",
     );
   s.fragmentShader =
-    "varying vec3 wp;uniform sampler2D scrub;\n" +
+    "varying vec3 wp;uniform sampler2D scrub;uniform float wetness;\n" +
     s.fragmentShader.replace(
       "#include <map_fragment>",
       `
@@ -174,7 +176,7 @@ soil.onBeforeCompile = (s) => {
  ground*=.71+clamp(broad.r*1.55+fleck*.47,.0,.83);
  vec3 asphalt=vec3(.073,.075,.072)+raw.g*.19;
  if(abs(st.x-11.)<.063&&mod(st.y,5.)<2.5)asphalt+=.36;
- diffuseColor.rgb*=mix(ground,asphalt,road);
+ diffuseColor.rgb*=mix(ground,asphalt,road)*(1.-wetness*(.23+.21*fleck));
  `,
     );
 };

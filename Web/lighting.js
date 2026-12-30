@@ -52,6 +52,7 @@ void main(){
 const threshold = `varying vec2 vUv;uniform sampler2D source;uniform vec2 px;uniform float limit;
 vec3 bright(vec2 offset){
  vec3 value=texture2D(source,vUv+offset*px).rgb;
+ if(any(isnan(value))||any(isinf(value)))return vec3(0.);
  float peak=max(value.r,max(value.g,value.b));
  return value*max(0.,peak-limit)/max(peak,.001);
 }
@@ -72,6 +73,7 @@ uniform int grade;
 uniform bool useGlow,useLight;
 void main(){
  vec3 rgb=texture2D(frame,vUv).rgb;
+ if(any(isnan(rgb))||any(isinf(rgb)))rgb=vec3(.035);
  if(useGlow)rgb+=texture2D(halo,vUv).rgb*.77;
  if(useLight){
  vec2 d=.81/vec2(textureSize(scatter,0));

@@ -1,3 +1,4 @@
+import { equipment } from "./equipment.js";
 import { importedGun } from "./models.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 export const softBox = new RoundedBoxGeometry(1, 1, 1, 2, 0.11);
@@ -16,6 +17,11 @@ export function model(parent, i) {
       part(g, 0xffffff, 0, 0, side * 0.054, 0.088, 0.027, 0.006);
       part(g, 0xffffff, 0, 0, side * 0.054, 0.027, 0.088, 0.006);
     }
+    return g;
+  }
+  const supplied = equipment(i);
+  if (supplied) {
+    g.add(supplied);
     return g;
   }
   const asset = importedGun(i);
@@ -65,33 +71,6 @@ export function model(parent, i) {
             ).rotation.x = n * 0.45;
           }
       }
-    }
-    if (i === 11) {
-      const mag = g.getObjectByName("magazine");
-      if (mag) mag.visible = false;
-      const curved = joint(g);
-      curved.name = "curvedMag";
-      for (let k = 0; k < 9; k++)
-        part(
-          curved,
-          0x37352c,
-          0,
-          -0.036 - 0.019 * k,
-          -0.12 - k * k * 0.0012,
-          0.04,
-          0.038,
-          0.082,
-          softBox,
-        ).rotation.x = 0.12 * k;
-    }
-    if (i === 15) {
-      part(g, metal, 0, 0.068, -0.08, 0.075, 0.091, 0.325, softBox);
-      part(g, metal, 0, 0.06, -0.256, 0.033, 0.033, 0.091, barrel);
-      part(g, metal, 0, -0.121, 0, 0.041, 0.161, 0.055, softBox).name =
-        "longMag";
-      for (const side of [-1, 1])
-        part(g, metal, side * 0.029, 0.053, 0.133, 0.011, 0.016, 0.193);
-      point.set(0, 0.06, -0.303);
     }
     const tip = joint(g, point.x, point.y, point.z);
     tip.name = "muzzle";

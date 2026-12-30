@@ -58,22 +58,26 @@ export class Soldier {
   pose(dt, speed, stance, aim, armed, falling, pitch, dead = false, back = 1) {
     const ease = (a, b) => T.MathUtils.lerp(a, b, 1 - Math.exp(-dt * 13));
     const run = T.MathUtils.smoothstep(speed, 1.8, 6.5);
-    const cadence = Math.min(14.5, speed * 4.6, 5.55 + speed * 1.14);
+    const cadence = Math.min(15.6, speed * 4.85, 5.55 + speed * 1.29);
     this.phase += dt * cadence * back;
     this.slash = Math.max(0, (this.slash || 0) - dt);
-    const stride = Math.min(1, speed / 2.5),
+    this.gait = ease(
+      this.gait || 0,
+      Math.min(1, speed / (stance === 2 ? 0.75 : 1.6)),
+    );
+    const stride = this.gait,
       wave = Math.sin(this.phase) * stride;
     const low = stance === 2,
       crouch = stance === 1;
     this.hips.position.y = ease(
       this.hips.position.y,
       (dead ? 0.15 : low ? 0.235 : crouch ? 0.568 : 0.865 - stride * 0.055) +
-        (low ? 0.009 : 0.033 + 0.052 * run) *
+        (low ? 0.009 : 0.019 + 0.023 * run) *
           stride *
           Math.cos(2 * this.phase) +
         Math.sin(performance.now() * 0.002) * 0.006,
     );
-    this.hips.position.x = 0.029 * wave;
+    this.hips.position.x = (low ? 0.052 : 0.022) * wave;
     this.hips.rotation.y = 0.11 * wave;
     this.hips.rotation.x = ease(
       this.hips.rotation.x,
@@ -89,7 +93,8 @@ export class Soldier {
       this.head.rotation.x,
       low ? 1.11 : -this.chest.rotation.x + pitch * 0.35,
     );
-    this.chest.rotation.y = -0.175 * wave;
+    this.chest.rotation.y = -(low ? 0.26 : 0.12) * wave;
+    this.chest.rotation.z = -(this.lean || 0) * (low ? 0.23 : 0.46);
     this.grip.rotation.set(
       pitch - this.chest.rotation.x - this.hips.rotation.x - (aim ? 0 : 0.12),
       0.06,
@@ -97,6 +102,7 @@ export class Soldier {
     );
     this.grip.position.set(0.18, 0.43, -0.406);
     this.motion = wave;
+    this.crawl = low && stride > 0.12 && !aim;
 
     this.head.rotation.y =
       -this.chest.rotation.y + 0.035 * Math.sin(this.phase * 0.38);
@@ -104,9 +110,10 @@ export class Soldier {
     this.legs.forEach(({ thigh, shin, ankle }, i) => {
       const w = i ? wave : -wave;
       if (low || falling || dead) {
+        ankle.rotation.z = 0;
         thigh.rotation.x = ease(
           thigh.rotation.x,
-          falling ? (i ? 0.9 : 0.34) : low ? 0.17 + w * 0.29 : 0,
+          falling ? (i ? 0.9 : 0.34) : low ? 0.14 + Math.max(w, 0) * 0.39 : 0,
         );
         thigh.rotation.z = ease(
           thigh.rotation.z,
@@ -114,7 +121,7 @@ export class Soldier {
         );
         shin.rotation.x = ease(
           shin.rotation.x,
-          falling ? -0.86 : low ? -0.32 : 0,
+          falling ? -0.86 : low ? -0.24 - Math.max(w, 0) * 0.58 : 0,
         );
         ankle.rotation.x = ease(ankle.rotation.x, low ? -0.8 : 0);
         return;
@@ -138,9 +145,9 @@ export class Soldier {
         travel * Math.sqrt(Math.max(0, 1 - lateral * lateral)) - 0.023;
       const height = Math.max(
         0.2,
-        this.hips.position.y - 0.135 - lift * (0.112 + run * 0.207),
+        this.hips.position.y - 0.135 - lift * (0.078 + run * 0.143),
       );
-      const cross = travel * lateral + (i ? 1 : -1) * 0.024;
+      const cross = travel * lateral * back + (i ? 1 : -1) * 0.024;
       const down = Math.hypot(height, cross);
       const span = T.MathUtils.clamp(Math.hypot(down, forward), 0.12, 0.737);
       const angle = (a, b, c) =>
@@ -150,9 +157,11 @@ export class Soldier {
       const hip = Math.atan2(forward, down) + angle(0.394, span, 0.344);
       const knee = angle(0.394, 0.344, span) - Math.PI;
       thigh.rotation.order = "ZXY";
-      thigh.rotation.x = ease(thigh.rotation.x, hip);
+      const legEase = (from, to) =>
+        T.MathUtils.lerp(from, to, 1 - Math.exp(-dt * (19 + run * 16)));
+      thigh.rotation.x = legEase(thigh.rotation.x, hip);
       thigh.rotation.z = ease(thigh.rotation.z, Math.atan2(cross, height));
-      shin.rotation.x = ease(shin.rotation.x, knee);
+      shin.rotation.x = legEase(shin.rotation.x, knee);
       ankle.rotation.x =
         -shin.rotation.x - thigh.rotation.x - lift * (0.43 + run * 0.42);
       ankle.rotation.z = -thigh.rotation.z;
@@ -196,6 +205,11 @@ export class Soldier {
     grip.position
       .copy(c.worldToLocal(anchor))
       .add(new V(0, 0, -depth).applyQuaternion(grip.quaternion));
+    if (this.drawTime > 0) {
+      grip.rotateX(-this.drawTime * 0.82);
+      grip.rotateZ(-this.drawTime * 0.4);
+      grip.position.y -= 0.14 * this.drawTime;
+    }
     this.solveArms(true, false);
   }
   solveArms(armed, low) {
@@ -222,6 +236,8 @@ export class Soldier {
         .applyQuaternion(this.grip.quaternion)
         .add(this.grip.position)
         .sub(arm.position);
+      if (!i && this.crawl)
+        target.add(new V(-0.12, -0.16, 0.22 + 0.13 * this.motion));
       if (!i && this.reloadMotion) {
         const { t, travel } = this.reloadMotion;
         const mag = new V(-0.077, -0.135 - 0.195 * travel, -0.105)

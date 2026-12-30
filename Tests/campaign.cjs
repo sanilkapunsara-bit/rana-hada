@@ -192,13 +192,117 @@ const { chromium } = require("playwright"),
     });
     await stage(14);
     await run(() => {
-      testGame.time = 88;
+      testGame.time = 305;
       step(2);
     });
     await snap("rain");
+    await run(() => {
+      const g = testGame;
+      g.campaign.stage = 7;
+      g.checkpoint.set(0, 0, 21);
+      g.save();
+    });
+    await p.reload();
+    await p.click("#play");
+    await p.waitForFunction(() => window.testGame?.clock > 0.1);
+    await run(() => {
+      const g = testGame;
+      g.paused = true;
+      window.step = (n = 1) => {
+        for (let j = 0; j < n; j++) g.update(1 / 60);
+        g.render();
+      };
+      window.place = (x, z) => {
+        const p = g.player;
+        p.p.copy(g.campaign.point(x, z));
+        p.vel.set(0, 0, 0);
+        p.grounded = true;
+        p.follow(1);
+      };
+    });
+    await run(() => {
+      const g = testGame,
+        c = g.campaign;
+      c.go(7);
+      place(0, 21);
+      g.safe = 1e5;
+      c.contextual();
+      step(450);
+      if (c.elapsed !== 7 || !c.story) throw Error("Rappel gate");
+      c.contextual();
+      step(380);
+    });
+    await stage(8);
+    await run(() => {
+      const c = testGame.campaign;
+      place(94, -47);
+      c.contextual();
+      place(97, -58);
+      step(10);
+    });
+    await stage(9);
+    for (const [x, z, h] of [
+      [97, -84, 1.9],
+      [103, -98, 10],
+      [85, -89, 3],
+    ]) {
+      console.log(await runData({ x, z, h }));
+    }
+    async function runData({ x, z, h }) {
+      return p.evaluate(
+        ({ x, z, h }) => {
+          const g = testGame,
+            c = g.campaign,
+            p = g.player;
+          g.binoculars = true;
+          p.yaw = Math.atan2(x - p.p.x, p.p.z - z);
+          p.pitch = Math.atan2(
+            g.world.sim.height(x, z) + h - p.p.y - 1.63,
+            Math.hypot(x - p.p.x, z - p.p.z),
+          );
+          step(78);
+          return [c.story.found, c.stage, c.mark, c.progress];
+        },
+        { x, z, h },
+      );
+    }
+    await stage(10);
+    await run(() => {
+      const g = testGame,
+        c = g.campaign;
+      place(85, -90.5);
+      c.contextual();
+      step(550);
+    });
+    await stage(11);
+    await run(() => {
+      const g = testGame;
+      place(97, -82);
+      g.keys.leanRight = true;
+      step(155);
+      g.keys.leanRight = false;
+    });
+    await stage(12);
+    await run(() => {
+      const g = testGame;
+      place(103, -96);
+      g.keys.leanRight = true;
+      step(155);
+      g.keys.leanRight = false;
+      step(316);
+    });
+    await stage(13);
+    await run(() => {
+      place(97, -37);
+      testGame.campaign.contextual();
+      step(740);
+    });
+    await stage(14);
+    assert.equal(await run(() => testGame.campaign.film), "results");
+    await snap("debrief");
     assert.deepEqual(errors, []);
     console.log(
-      "PASS training, medicine, weapon profiles, solo insertion, recon, destruction and extraction",
+      "PASS training, medicine, weapon profiles, solo and squad insertion, recon, destruction and extraction",
     );
   } finally {
     await b.close();

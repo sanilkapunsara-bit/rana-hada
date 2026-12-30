@@ -1,3 +1,4 @@
+import { fortify, sites } from "./front.js";
 import * as T from "three";
 import { finish, palm, crown, fronds, leaves, sky } from "./forest.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -137,6 +138,12 @@ export function region(p) {
       nearest = i;
     }
   });
+  for (const s of sites)
+    if (
+      Math.hypot(s.x - p.x, s.z - p.z - (s.major ? 13 : 0)) <
+      (s.major ? 40 : 18)
+    )
+      return { i: -1, d: 0, name: s.id };
   return { i: nearest, d, name: d > 56 ? "Highland Forest" : zones[nearest] };
 }
 export class World extends Collision {
@@ -170,6 +177,7 @@ export class World extends Collision {
     this.water = createWater();
     scene.add(this.water);
     this.structures();
+    fortify(this, Batch, plaster);
   }
   structures() {
     const b = new Batch(),
@@ -431,6 +439,12 @@ export class World extends Collision {
           (Math.abs(x - 97) < 7 && z > -81 && z < -27) ||
           Math.abs(x - 11) < 4.4 ||
           Math.abs(z - 14) < 3 ||
+          sites.some(
+            (s) =>
+              Math.abs(s.x - x) < (s.major ? 21 : 10) &&
+              z - s.z > (s.major ? -20 : -10) &&
+              z - s.z < (s.major ? 50 : 14),
+          ) ||
           bases.some(
             ([a, b]) =>
               (Math.abs(x - a) < 19 && Math.abs(z - b) < 29) ||
@@ -607,8 +621,11 @@ export class World extends Collision {
   }
   tick(p, time, quality, cam) {
     this.stream(p, quality);
+    for (const { site, mesh } of this.posts)
+      mesh.visible =
+        Math.hypot(site.x - p.x, site.z - p.z) < (site.major ? 215 : 167);
     breeze.value = time;
-    const a = time * 0.009 + 1,
+    const a = time * 0.0026 + 1,
       day = T.MathUtils.clamp(Math.sin(a) * 1.7, 0, 1);
     this.fill.intensity = 0.055 + day * 0.61;
     this.hemi.intensity = 0.54 + day * 1.47;

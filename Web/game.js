@@ -128,6 +128,15 @@ export class Game {
       slot: c.slot,
       mission: c.mission,
       stage: this.campaign?.stage,
+      story: this.campaign?.story
+        ? {
+            ...this.campaign.story,
+            guards: this.campaign.guards.map((a) => ({
+              hp: a.hp,
+              pos: a.p.toArray(),
+            })),
+          }
+        : undefined,
       armory: true,
       meds: c.meds,
       hp: this.player.hp,
@@ -170,6 +179,7 @@ export class Game {
   hurt(n) {
     if (this.safe > 0 || this.dead) return;
     const p = this.player;
+    if (this.campaign?.story) this.campaign.story.damage += Math.min(n, p.hp);
     p.hp = Math.max(0, p.hp - n);
     this.damage = 1;
     this.fx?.hit(p.p.clone().add(new V(0, 1, 0)), true);
@@ -186,13 +196,53 @@ export class Game {
     );
     if (state && this.clock) this.save();
   }
+  restartFlight() {
+    // Reload the scene so the previous mission's collapsed structures reset.
+    this.campaign.story = undefined;
+    this.campaign.stage = 7;
+    this.combat.mission = 1;
+    this.checkpoint.set(0, 0, 21);
+    this.player.hp = 100;
+    this.save();
+    location.reload();
+  }
   action(name, down) {
+    if (!down) {
+      this.keys[name] = false;
+      return;
+    }
     if (this.paused || this.dead) return;
+    if (
+      name === "leanRight" &&
+      !this.campaign?.film &&
+      this.campaign?.stage === 14 &&
+      this.player.p.distanceTo(new V(0, 0, 21)) < 3
+    ) {
+      this.restartFlight();
+      return;
+    }
+    if (name === "leanRight" && !this.mapOpen && this.campaign?.contextual()) {
+      if ([11, 12].includes(this.campaign.stage)) this.keys.leanRight = true;
+      return;
+    }
+    if (this.campaign?.film === "results") {
+      if (name === "reload") {
+        this.restartFlight();
+        return;
+      }
+      if (name === "map") {
+        this.campaign.finishFilm();
+        location.reload();
+      }
+      if (name === "skip") this.campaign.finishFilm();
+      return;
+    }
     if (this.campaign?.film) {
       if (down && name === "skip") this.campaign.finishFilm();
       return;
     }
     if (name === "binoculars" && down && !this.mapOpen) {
+      this.zoom = 1;
       this.binoculars = !this.binoculars;
       this.keys.fire = false;
       return;
@@ -218,7 +268,7 @@ export class Game {
     if (name === "jump") p.jump();
     if (name === "shoulder") p.side *= -1;
     if (name === "crouch" || name === "prone") {
-      if (!p.change(name === "crouch" ? 1 : 2))
+      if (!p.change(name === "crouch" ? 1 : (p.stance + 1) % 3))
         this.say("Overhead obstruction");
     }
     if (name === "holster") {
@@ -260,7 +310,16 @@ export class Game {
         this.say("Checkpoint  /  Protected for 5 seconds");
       }
     } else {
-      p.step(dt, this.keys, c.index >= 0, (n) => this.hurt(n));
+      const planting =
+        this.campaign?.story &&
+        [11, 12].includes(this.campaign.stage) &&
+        this.campaign.distance < 2.6;
+      p.step(
+        dt,
+        planting ? { ...this.keys, leanRight: false } : this.keys,
+        c.index >= 0,
+        (n) => this.hurt(n),
+      );
       if (p.speed > 1 && p.grounded && (this.stepTime -= dt) < 0) {
         this.stepTime = 1.8 / p.speed;
         this.sound.play("step");
@@ -270,9 +329,8 @@ export class Game {
       !this.binoculars && p.aim > 0.8 && [8, 9, 10].includes(c.index);
     if (this.binoculars || this.scoped) {
       p.rig.root.visible = false;
-      this.camera.position.copy(p.p);
-      this.camera.position.y += p.height * 0.9;
-      this.camera.fov = this.scoped ? 13 : 17;
+      this.camera.position.copy(p.sightPivot || p.p);
+      this.camera.fov = (this.scoped ? 13 : 17) / (this.zoom || 1);
       this.camera.updateProjectionMatrix();
       this.camera.updateMatrixWorld();
     }

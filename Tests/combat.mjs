@@ -192,3 +192,23 @@ for (const [x, z] of bases) {
 console.log(
   "PASS camera vs muzzle, moving target, rifle, RPG, fuse, LOS, AI chase and attack, mine, death, respawn protection, seven streaming regions",
 );
+
+const sectors = c.front.sectors;
+assert.equal(sectors.filter((s) => s.major).length, 5);
+assert.equal(sectors.filter((s) => !s.major).length, 32);
+const originalActors = c.actors.filter((a) => !a.sector).length;
+for (const sector of sectors) {
+  const { x, z, major } = sector;
+  assert(sim.water(x, z) > 8, "dry post " + sector.id);
+  p.p.set(x, sim.height(x, z + 30), z + 30);
+  c.front.tick(0.5);
+  assert.equal(sector.team.length, major ? 22 : 4, sector.id);
+  assert.equal(sector.team.filter((a) => a.sentry).length, major ? 5 : 0);
+  for (const a of sector.team)
+    assert(!w.blocked(a.p, 1.85), sector.id + " blocked " + a.rank);
+}
+p.p.set(489, sim.height(489, 489), 489);
+c.front.tick(1);
+assert.equal(c.actors.length, originalActors);
+assert.equal(c.front.allies.length, 0);
+console.log("PASS 32 posts, five strongholds, defenders and sector unloading");

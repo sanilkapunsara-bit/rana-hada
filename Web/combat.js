@@ -1,3 +1,4 @@
+import { Front } from "./front.js";
 import * as T from "three";
 import { joint, part, V } from "./rig.js";
 import { model, softBox } from "./weapons.js";
@@ -24,6 +25,7 @@ export class Combat {
       kills: save.kills || 0,
     });
     setupInventory(this, save);
+    this.front = new Front(this, Actor);
     this.friends = [
       [-3, 2, "01"],
       [4, 4, "02"],
@@ -141,6 +143,7 @@ export class Combat {
     this.resetPose();
     this.burst = 0;
     this.game.keys.fire = false;
+    this.p.rig.drawTime = slot >= 0 ? 1 : 0;
     this.slot = slot;
     this.reload = 0;
     this.mount();
@@ -280,7 +283,11 @@ export class Combat {
     }
   }
   strike(actor, damage) {
-    if (actor.missionGuard && this.game.campaign?.stage < 10) {
+    if (
+      actor.missionGuard &&
+      !this.game.campaign?.story &&
+      this.game.campaign?.stage < 10
+    ) {
       if (this.game.campaign.stage >= 8) actor.hear(this.p.p);
       return;
     }
@@ -288,6 +295,7 @@ export class Combat {
     else if (actor.hp > 0) this.rangeHits = (this.rangeHits || 0) + 1;
     if (actor.hurt(damage) && actor.guard) {
       this.kills++;
+      if (this.game.campaign?.story) this.game.campaign.story.eliminated++;
       const pt = actor.p.clone();
       pt.y += 0.119;
       this.ground(actor.weapon, [actor.mag, 30], pt);
@@ -378,6 +386,7 @@ export class Combat {
       )
         aim.copy(intersection);
 
+    p.rig.drawTime = 0;
     const shoulder = p.rig.shoulder();
     if (i <= 3 || i >= 7) p.rig.align(aim);
     const start =
@@ -427,7 +436,7 @@ export class Combat {
         i === 3 || i === 7
           ? new T.Mesh(
               new T.SphereGeometry(1, 10, 7),
-              this.equipped.gun.children[2].material,
+              this.equipped.gun.getObjectByProperty("isMesh", true).material,
             )
           : this.slots[i].gun.clone();
       g.rotation.set(0, 0, 0);
@@ -469,6 +478,10 @@ export class Combat {
         point.copy(out);
         distance = start.distanceTo(point);
       }
+    if (this.game.campaign?.story) {
+      this.game.campaign.story.shots++;
+      if (actor) this.game.campaign.story.hits++;
+    }
     if (actor) this.strike(actor, d.damage);
     this.game.sound.play(i === 2 ? "heavy" : "shot");
     if (!follow && this.mode === "BURST") this.burst = Math.min(2, ammo[0]);
@@ -483,6 +496,7 @@ export class Combat {
     );
   }
   tick(dt) {
+    this.p.rig.drawTime = Math.max(0, (this.p.rig.drawTime || 0) - dt * 3.6);
     this.cd -= dt;
     this.hit -= dt;
     if (this.throwing) {
@@ -550,6 +564,7 @@ export class Combat {
       this.shoot(this.index, true);
     } else if (this.game.keys.fire && this.mode === "AUTO")
       this.shoot(this.index, true);
+    this.front.tick(dt);
     for (const a of this.actors) a.tick(dt, this.game);
     for (const ally of this.friends) ally.tick(dt, this.game);
     this.detected = this.actors.some((a) => a.hp > 0 && a.sees);

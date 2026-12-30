@@ -1,5 +1,5 @@
-import { inventory } from "./pack.js?v=5";
-import { menuMusic } from "./theme.js?v=5";
+import { inventory } from "./pack.js?v=6";
+import { menuMusic } from "./theme.js?v=6";
 const $ = (id) => document.getElementById(id),
   dialog = document.querySelector("dialog"),
   canvas = $("view"),
@@ -21,7 +21,9 @@ const defaults = {
   drop: "KeyX",
   grenade: "KeyG",
   holster: "KeyH",
-  shoulder: "KeyQ",
+  shoulder: "KeyT",
+  leanLeft: "KeyQ",
+  leanRight: "KeyE",
   mode: "KeyC",
   binoculars: "KeyN",
   skip: "Enter",
@@ -44,6 +46,9 @@ const labels = {
   binoculars: "Binoculars",
   skip: "Skip cinematic",
   shoulder: "Swap shoulder",
+  leanLeft: "Lean left",
+  leanRight: "Lean right",
+  prone: "Cycle stance",
   slot1: "Primary",
   map: "Tactical map",
   perspective: "First / third person",
@@ -83,6 +88,8 @@ const cfg = {
   ...load("cfg"),
 };
 const storedKeys = cfg.keys || {};
+if (storedKeys.shoulder === "KeyQ" && !storedKeys.leanLeft)
+  storedKeys.shoulder = "KeyT";
 cfg.keys = { ...defaults, ...storedKeys };
 if (
   storedKeys.mode === "KeyB" &&
@@ -92,7 +99,14 @@ if (
   cfg.keys.mode = "KeyC";
   cfg.keys.crouch = "KeyB";
 }
-for (const name of ["map", "perspective", "binoculars", "skip"]) {
+for (const name of [
+  "map",
+  "perspective",
+  "binoculars",
+  "skip",
+  "leanLeft",
+  "leanRight",
+]) {
   if (storedKeys[name]) continue;
   const conflict = Object.keys(storedKeys).find(
     (k) => storedKeys[k] === defaults[name],
@@ -137,7 +151,9 @@ const siLabels = {
   walk: "ඇවිදින්න",
   jump: "පනින්න",
   crouch: "නැමෙන්න",
-  prone: "බිම වැතිරෙන්න",
+  prone: "ඉරියව්ව මාරු කරන්න",
+  leanLeft: "වමට නැමෙන්න",
+  leanRight: "දකුණට නැමෙන්න",
   fire: "වෙඩි තබන්න",
   aim: "ඉලක්ක කරන්න",
   reload: "නැවත පුරවන්න",
@@ -254,7 +270,8 @@ function panel(type) {
   current = type;
   if (active) {
     game.pause(true);
-    audio?.suspend().catch(() => {});
+    if (type === "inventory" && !cfg.muted) audio?.resume().catch(() => {});
+    else audio?.suspend().catch(() => {});
     locked = false;
     document.exitPointerLock?.();
   }
@@ -413,6 +430,10 @@ function key(e, code, down) {
   if (!active) return;
   const name = Object.keys(cfg.keys).find((a) => cfg.keys[a] === code);
   if (!name) return;
+  if (!down) {
+    game.action(name, false);
+    return;
+  }
   if (e.repeat) {
     if (!dialog.open) e.preventDefault();
     return;
@@ -460,6 +481,27 @@ const pause = () => {
   if (active && !game.paused) panel("pause");
 };
 window.addEventListener("blur", pause);
+window.addEventListener(
+  "wheel",
+  (e) => {
+    if (!active || game.paused || game.mapOpen || game.campaign.film) return;
+    e.preventDefault();
+    const c = game.combat,
+      dir = Math.sign(e.deltaY);
+    if (game.scoped || game.binoculars) {
+      game.zoom = Math.max(1, Math.min(3, (game.zoom || 1) - dir * 0.25));
+      return;
+    }
+    for (let j = 1; j <= c.slots.length; j++) {
+      const n = (c.slot + dir * j + c.slots.length * 2) % c.slots.length;
+      if (c.slots[n]) {
+        c.select(n);
+        break;
+      }
+    }
+  },
+  { passive: false },
+);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pause();
 });
@@ -512,7 +554,7 @@ $("play").onclick = async () => {
       return r;
     };
     const [{ Game }, wasm, defs] = await Promise.all([
-      import("../Build/game.js?v=5"),
+      import("../Build/game.js?v=6"),
       read("./Build/island.wasm").then((r) => r.arrayBuffer()),
       read("./StreamingAssets/weapons.json").then((r) => r.json()),
     ]);
