@@ -1,6 +1,6 @@
 import { bases, zones, houses } from "./world.js";
 export const namesSI = [
-  "කඳුර පුහුණු බිම",
+  "ගැමුණු කඳවුර",
   "එකෝ මුරපොළ",
   "කඳු ගම්මානය",
   "නැගෙනහිර කඳවුර",
@@ -113,7 +113,7 @@ export function chart(game, c, W, H) {
     c.font = size + "px " + (si ? "Sinhala" : "Barlow");
     c.textAlign = align;
     c.fillStyle = color;
-    c.fillText(str, x, y);
+    c.fillText(str, x, y, y === 98 ? 212 : W);
   }
   const pt = (a) => side * (0.5 + a / 1000);
   for (let j = 0; j < 10; j++) {
@@ -136,7 +136,7 @@ export function chart(game, c, W, H) {
     c.fillRect(u - 2, v - 2, 4, 4);
     label(zoneName(zones[i], si), u, v - 12, 13, "#fff", "center");
   });
-  const [a, z] = bases[1],
+  const { x: a, z } = game.campaign.target,
     gold = "#ffd15b";
   c.save();
   c.translate(pt(a), pt(z));
@@ -145,7 +145,7 @@ export function chart(game, c, W, H) {
   c.lineWidth = 3;
   c.strokeRect(-7, -7, 14, 14);
   c.restore();
-  for (const ally of b.friends) {
+  for (const ally of game.campaign.solo ? [] : b.friends) {
     c.beginPath();
     const dx = ally.p.x - p.p.x,
       dz = ally.p.z - p.p.z;
@@ -174,8 +174,17 @@ export function chart(game, c, W, H) {
   c.restore();
   c.translate(side + 17, 0);
   label(si ? "උපාය සිතියම" : "TACTICAL MAP", 0, 31, 21);
-  label(si ? "මෙහෙයුම  01" : "MISSION  01", 0, 74, 14, gold);
-  label(si ? "එකෝ මුරපොළට යන්න" : "Reach Echo Outpost", 0, 98, 17);
+  label(
+    game.campaign.stage < 8 ? "GAMUNU" : si ? "මෙහෙයුම  01" : "MISSION  01",
+    0,
+    74,
+    14,
+    gold,
+  );
+  c.save();
+  c.scale(0.82, 1);
+  label(game.campaign.label, 0, 98, 13);
+  c.restore();
   label(
     b.mission === 2
       ? si
@@ -200,9 +209,11 @@ export function chart(game, c, W, H) {
   label(si ? "ඔබේ ස්ථානය" : "YOUR POSITION", 0, 172, 14);
   label(coordinate(p.p), 0, 195, 17);
   label(si ? "මිතුරු කණ්ඩායම" : "FRIENDLY TEAM", 0, 248, 14, "#69caff");
-  b.friends.forEach((f, i) =>
-    label(f.id + "    " + coordinate(f.p), 0, 273 + i * 24, 15, "#69caff"),
-  );
+  if (game.campaign.solo) label(si ? "තනි මෙහෙයුම" : "SOLO", 0, 273, 15);
+  else
+    b.friends.forEach((f, i) =>
+      label(f.id + "    " + coordinate(f.p), 0, 273 + i * 24, 15, "#69caff"),
+    );
   label("N ↑   /   100 m", 0, side - 62, 14);
   label(
     game.cfg.keys.map.replace("Key", "") + "    " + (si ? "වසන්න" : "CLOSE MAP"),

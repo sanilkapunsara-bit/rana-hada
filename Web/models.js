@@ -14,7 +14,7 @@ export async function loadModels(renderer) {
     .setKTX2Loader(ktx);
   try {
     await Promise.all(
-      ["operator", "carbine", "knife"].map(async (id) => {
+      ["operator", "carbine", "knife", "pistol", "heli"].map(async (id) => {
         const { scene } = await loader.loadAsync("./Models/" + id + ".glb");
         scene.traverse((o) => {
           if (o.isMesh) {
@@ -30,10 +30,15 @@ export async function loadModels(renderer) {
     ktx.dispose();
   }
 }
+export function helicopter() {
+  return library.get("heli")?.clone();
+}
 export function importedGun(i) {
-  if (!library.size || !(i < 3 || i === 6)) return;
+  if (!library.size || !(i < 3 || i === 6 || (i >= 8 && i <= 15))) return;
   const knife = i === 6;
-  const item = library.get(knife ? "knife" : "carbine").clone();
+  const item = library
+    .get(knife ? "knife" : i === 12 || i === 15 ? "pistol" : "carbine")
+    .clone();
   if (knife) {
     item.rotation.set(-Math.PI / 2, 0, Math.PI / 2, "ZXY");
     item.position.z = -0.103;
@@ -42,14 +47,29 @@ export function importedGun(i) {
     item.rotation.y = Math.PI;
     item.scale.set(1.16, 1.08, i === 2 ? 1.38 : 1.04);
     item.position.z = i === 2 ? -0.05 : 0;
+    if (i >= 8) {
+      item.scale.z = [1.24, 1.28, 1.21, 1.04, 1.28, 1.15, 0.74, 1.38][i - 8];
+      if (i === 12 || i === 15) item.position.set(0, 0.04, -0.02);
+    }
     if (i !== 0)
       item.traverse((o) => {
         if (o.isMesh) {
           o.material = o.material.clone();
-          o.material.color.set(i === 1 ? 0xb0b7ac : 0x98a48a);
+          o.material.color.set(
+            i === 1
+              ? 0xb0b7ac
+              : i < 8
+                ? 0x98a48a
+                : [
+                    0xb4672d, 0x849376, 0xb48a67, 0xb0663d, 0x9a9fa5, 0x7c827a,
+                    0x636f6a, 0x757674,
+                  ][i - 8],
+          );
         }
       });
   }
+  const tip = item.getObjectByName("muzzle");
+  if (tip) tip.name = "assetTip";
   return item;
 }
 const smooth = T.MathUtils.smoothstep;

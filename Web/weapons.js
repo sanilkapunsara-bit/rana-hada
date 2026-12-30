@@ -9,6 +9,15 @@ export function model(parent, i) {
   const g = joint(parent),
     metal = 0x262822,
     wood = i === 0 ? 0x70432b : i === 1 ? 0x63422b : 0x49503c;
+  if (i >= 16) {
+    const color = [0x616449, 0xeee9cf, 0x596540, 0xb0702e][i - 16];
+    part(g, color, 0, 0, 0, 0.19, 0.145, 0.105, softBox);
+    for (const side of [-1, 1]) {
+      part(g, 0xffffff, 0, 0, side * 0.054, 0.088, 0.027, 0.006);
+      part(g, 0xffffff, 0, 0, side * 0.054, 0.027, 0.088, 0.006);
+    }
+    return g;
+  }
   const asset = importedGun(i);
   if (asset) {
     g.add(asset);
@@ -21,12 +30,70 @@ export function model(parent, i) {
       part(g, 0x474937, 0, -0.143, -0.16, 0.143, 0.123, 0.163, softBox);
       part(g, metal, 0, 0.044, -0.816, 0.049, 0.049, 0.096, barrel);
     }
-    const tip = joint(
-      g,
-      0,
-      i === 6 ? 0 : 0.043,
-      i === 6 ? -0.257 : i === 2 ? -0.864 : -0.57408,
-    );
+    const end = asset.getObjectByName("assetTip");
+    const point = new V(0, 0.043, -0.574);
+    if (end) {
+      g.updateMatrixWorld(true);
+      point.copy(g.worldToLocal(end.getWorldPosition(new V())));
+    }
+    if (i === 6) point.set(0, 0, -0.257);
+    if (i === 2) point.set(0, 0.044, -0.864);
+    if (i >= 8 && i <= 10) {
+      for (const z of [-0.19, -0.045])
+        part(g, metal, 0, 0.113, z, 0.046, 0.073, 0.027, softBox);
+      part(g, metal, 0, 0.154, -0.11, 0.068, 0.068, 0.335, barrel);
+      for (const z of [0.046, -0.285])
+        part(g, 0x181c1c, 0, 0.154, z, 0.098, 0.098, 0.098, barrel);
+      part(g, 0x1a4154, 0, 0.154, 0.097, 0.077, 0.077, 0.004, barrel);
+      part(g, metal, 0, point.y, point.z - 0.106, 0.035, 0.035, 0.228, barrel);
+      point.z -= 0.22;
+      if (i === 8) {
+        // An original sinuous copper-and-gold relief along the handguard.
+        for (const side of [-1, 1])
+          for (let n = 0; n < 38; n++) {
+            const y = 0.045 + Math.sin(n * 0.44) * 0.017;
+            part(
+              g,
+              n % 4 ? 0xf2b54b : 0xac3012,
+              0.035 * side,
+              y,
+              -0.235 - n * 0.008,
+              0.012,
+              0.017,
+              0.012,
+              softBox,
+            ).rotation.x = n * 0.45;
+          }
+      }
+    }
+    if (i === 11) {
+      const mag = g.getObjectByName("magazine");
+      if (mag) mag.visible = false;
+      const curved = joint(g);
+      curved.name = "curvedMag";
+      for (let k = 0; k < 9; k++)
+        part(
+          curved,
+          0x37352c,
+          0,
+          -0.036 - 0.019 * k,
+          -0.12 - k * k * 0.0012,
+          0.04,
+          0.038,
+          0.082,
+          softBox,
+        ).rotation.x = 0.12 * k;
+    }
+    if (i === 15) {
+      part(g, metal, 0, 0.068, -0.08, 0.075, 0.091, 0.325, softBox);
+      part(g, metal, 0, 0.06, -0.256, 0.033, 0.033, 0.091, barrel);
+      part(g, metal, 0, -0.121, 0, 0.041, 0.161, 0.055, softBox).name =
+        "longMag";
+      for (const side of [-1, 1])
+        part(g, metal, side * 0.029, 0.053, 0.133, 0.011, 0.016, 0.193);
+      point.set(0, 0.06, -0.303);
+    }
+    const tip = joint(g, point.x, point.y, point.z);
     tip.name = "muzzle";
     return g;
   }
@@ -68,6 +135,40 @@ export function model(parent, i) {
       new T.SphereGeometry(0.5, 8, 6),
     );
     part(g, metal, 0, 0.097, 0, 0.065, 0.05, 0.061);
+    part(
+      g,
+      0xa9a189,
+      0.045,
+      0.108,
+      0.015,
+      1,
+      1,
+      1,
+      new T.TorusGeometry(0.021, 0.003, 6, 14),
+    ).name = "ring";
+    part(
+      g,
+      0x424839,
+      -0.048,
+      0.048,
+      0,
+      0.015,
+      0.145,
+      0.025,
+      softBox,
+    ).rotation.z = -0.28;
+    for (let n = -2; n <= 2; n++)
+      part(
+        g,
+        0x323723,
+        0,
+        n * 0.027,
+        0,
+        1,
+        1,
+        1,
+        new T.TorusGeometry(0.064 - 0.0065 * Math.abs(n), 0.0035, 5, 15),
+      ).rotation.x = Math.PI / 2;
   } else if (i === 4) {
     part(g, 0x555e36, 0, 0, 0, 0.32, 0.16, 0.09);
     for (let s of [-1, 1])
@@ -154,7 +255,10 @@ export function model(parent, i) {
     g,
     0,
     i < 3 ? 0.019 : 0,
-    -[0.888, 0.888, 1.065, 0.955, 0.1, 0.1, 0.27, 0.473][i],
+    -[
+      0.888, 0.888, 1.065, 0.955, 0.1, 0.1, 0.27, 0.473, 0.98, 0.98, 0.94, 0.82,
+      0.27, 0.91, 0.61, 0.38,
+    ][i],
   );
   tip.name = "muzzle";
   return g;

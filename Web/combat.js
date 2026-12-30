@@ -13,7 +13,7 @@ export class Combat {
       w: game.world,
       p: game.player,
       slot: 0,
-      mode: true,
+      burst: 0,
       reload: 0,
       cd: 0,
       hit: 0,
@@ -76,7 +76,13 @@ export class Combat {
     return this.slots[this.slot]?.i ?? -1;
   }
   get weight() {
-    return this.slots.reduce((sum, item) => sum + itemWeight(item), 0);
+    return (
+      this.slots.reduce((sum, item) => sum + itemWeight(item), 0) +
+      this.meds.reduce(
+        (s, n, k) => s + n * itemWeight({ i: 16 + k, ammo: [1, 0] }),
+        0,
+      )
+    );
   }
   get ammo() {
     return this.defs.map(
@@ -98,8 +104,43 @@ export class Combat {
           a.g.position.distanceTo(this.p.p) - b.g.position.distanceTo(this.p.p),
       );
   }
+  get mode() {
+    return (
+      this.equipped?.mode ??
+      (this.defs[this.index]?.automatic ? "AUTO" : "SINGLE")
+    );
+  }
+  cycle() {
+    if (!this.defs[this.index]?.automatic) return;
+    const order = ["SAFE", "SINGLE", "BURST", "AUTO"];
+    this.equipped.mode = order[(order.indexOf(this.mode) + 1) % 4];
+    this.burst = 0;
+    this.game.keys.fire = false;
+    this.game.say(this.mode);
+    this.game.sound.play("handle");
+  }
+  useMed(j) {
+    if (!this.meds[j] || this.p.hp <= 0 || this.p.hp >= 100) return false;
+    this.meds[j]--;
+    this.p.hp = Math.min(100, this.p.hp + this.defs[16 + j].heal);
+    this.game.save();
+    return true;
+  }
+  resetPose() {
+    if (this.magPart) {
+      this.magPart.position.copy(this.magRest);
+      this.magPart = null;
+    }
+    if (this.equipped) {
+      this.equipped.gun.rotation.z = 0;
+      this.equipped.gun.position.y = 0;
+    }
+  }
   select(slot) {
     if (slot !== -1 && !this.slots[slot]) return this.game.say("Empty slot");
+    this.resetPose();
+    this.burst = 0;
+    this.game.keys.fire = false;
     this.slot = slot;
     this.reload = 0;
     this.mount();
@@ -146,6 +187,7 @@ export class Combat {
     if (!item) return;
     const pt = this.p.p.clone();
     pt.y += 0.124;
+    if (slot === this.slot) this.resetPose();
     this.ground(item.i, item.ammo, pt);
     this.slots[slot] = null;
     if (slot === this.slot) this.select(-1);
@@ -160,7 +202,8 @@ export class Combat {
     return "";
   }
   freeSlot(i) {
-    if (i < 3) return [0, 1].find((j) => !this.slots[j]) ?? -1;
+    if (i >= 16) return 6;
+    if (i < 3 || i >= 8) return [0, 1].find((j) => !this.slots[j]) ?? -1;
     const j = i === 6 ? 2 : i === 7 ? 3 : i;
     return this.slots[j] ? -1 : j;
   }
@@ -169,6 +212,8 @@ export class Combat {
     if (this.kits.includes(t)) {
       if (t.position.distanceTo(this.p.p) >= 1.92) return;
       this.p.hp = 100;
+      this.resetPose();
+      this.reload = 0;
       for (const item of this.slots) {
         if (!item || item.i === 6) continue;
         const { capacity, reserve } = this.defs[item.i];
@@ -203,6 +248,14 @@ export class Combat {
         return false;
       }
       const slot = this.freeSlot(t.i);
+      if (t.i >= 16) {
+        this.meds[t.i - 16]++;
+        t.g.removeFromParent();
+        this.drops.splice(this.drops.indexOf(t), 1);
+        this.nearest = null;
+        this.game.say(this.defs[t.i].title + "  +1");
+        return true;
+      }
       this.slots[slot] = { i: t.i, ammo: t.ammo, gun: t.g };
       this.drops.splice(this.drops.indexOf(t), 1);
       this.select(slot);
@@ -214,11 +267,25 @@ export class Combat {
     const d = this.defs[this.index],
       a = this.ammo[this.index];
     if (d && a[0] < d.capacity && a[1] > 0 && !this.reload) {
+      if (!d.reload || this.throwing) return;
       this.reload = d.reload;
+      this.burst = 0;
+      const gun = this.equipped.gun;
+      this.magPart =
+        gun.getObjectByName("curvedMag") ||
+        gun.getObjectByName("longMag") ||
+        gun.getObjectByName("magazine");
+      if (this.magPart) this.magRest = this.magPart.position.clone();
       this.game.sound.play("reload");
     }
   }
   strike(actor, damage) {
+    if (actor.missionGuard && this.game.campaign?.stage < 10) {
+      if (this.game.campaign.stage >= 8) actor.hear(this.p.p);
+      return;
+    }
+    if (actor.guard) this.game.fx?.hit(actor.bounds().getCenter(new V()), true);
+    else if (actor.hp > 0) this.rangeHits = (this.rangeHits || 0) + 1;
     if (actor.hurt(damage) && actor.guard) {
       this.kills++;
       const pt = actor.p.clone();
@@ -233,24 +300,7 @@ export class Combat {
   blast(point, i) {
     const d = this.defs[i];
     this.game.sound.play("boom", Math.min(1, 16 / point.distanceTo(this.p.p)));
-    for (let n = 0; n < 20; n++) {
-      const end = point
-        .clone()
-        .add(
-          new V(
-            Math.random() - 0.5,
-            Math.random(),
-            Math.random() - 0.5,
-          ).multiplyScalar(4),
-        );
-      this.game.effect(
-        point,
-        end,
-        n % 2 ? 0xff8421 : 0xffdf7a,
-        0.26 + Math.random() * 0.32,
-        0.12 + Math.random() * 0.28,
-      );
-    }
+    this.game.fx?.hit(point, false, true);
     for (const a of [...this.actors, this.p]) {
       let v = a.p.clone().addScaledVector(up, 0.89).sub(point),
         dist = v.length();
@@ -265,7 +315,12 @@ export class Combat {
       else this.strike(a, amount);
     }
   }
-  shoot(i = this.index) {
+  shoot(i = this.index, follow = false) {
+    if (this.throwing || this.game.binoculars) return;
+    if (i !== 5 && this.mode === "SAFE") {
+      if (!follow) this.game.say("SAFE");
+      return;
+    }
     if (
       (i !== this.index && i !== 5) ||
       (i === 5 && !this.slots[5]) ||
@@ -324,7 +379,7 @@ export class Combat {
         aim.copy(intersection);
 
     const shoulder = p.rig.shoulder();
-    if (i <= 3 || i === 7) p.rig.align(aim);
+    if (i <= 3 || i >= 7) p.rig.align(aim);
     const start =
       i === 5
         ? p.rig.arms[1].fore.localToWorld(new V(0, -0.31, 0))
@@ -358,10 +413,16 @@ export class Combat {
     p.kick = Math.min(0.15, p.kick + d.kick);
     p.pitch = Math.min(1, p.pitch + d.kick * 0.12);
     const line = aim.sub(start).normalize();
-    if (i < 4 || i === 7)
+    if (i < 4 || i >= 7)
       for (const a of this.actors)
-        if (a.guard && a.hp > 0 && a.p.distanceTo(p.p) < 38) a.hear(p.p);
-    if (i > 2) {
+        if (
+          a.guard &&
+          a.hp > 0 &&
+          a.rig.root.visible &&
+          a.p.distanceTo(p.p) < 38
+        )
+          a.hear(p.p);
+    if (i > 2 && i < 8) {
       let g =
         i === 3 || i === 7
           ? new T.Mesh(
@@ -383,8 +444,14 @@ export class Combat {
         v: line
           .multiplyScalar(i === 3 ? 44 : i === 7 ? 33 : 16)
           .addScaledVector(up, i === 5 ? 5 : 0),
+        windup: i === 5 ? 0.46 : 0,
         life: i === 5 ? 2.6 : i === 3 || i === 7 ? 4 : 240,
       });
+      if (i === 5) {
+        this.throwing = this.projectiles.at(-1);
+        this.burst = 0;
+        this.game.keys.fire = false;
+      }
       this.game.sound.play(i === 3 || i === 7 ? "heavy" : "handle");
       return;
     }
@@ -404,35 +471,42 @@ export class Combat {
       }
     if (actor) this.strike(actor, d.damage);
     this.game.sound.play(i === 2 ? "heavy" : "shot");
-    this.game.effect(start, point, 0xffdb84, 0.052);
+    if (!follow && this.mode === "BURST") this.burst = Math.min(2, ammo[0]);
+    this.game.fx?.shot(this.equipped.gun);
+    if (distance < d.range && !actor) this.game.fx?.hit(point);
     this.game.effect(
       start,
-      start.clone().addScaledVector(line, 0.24),
-      0xffc439,
-      0.065,
-      0.105,
+      start.clone().addScaledVector(line, 0.084),
+      0xffdb84,
+      0.027,
+      0.026,
     );
-    for (let n = 0; n < 4; n++)
-      this.game.effect(
-        point,
-        point
-          .clone()
-          .add(
-            new V(
-              Math.random() - 0.5,
-              Math.random() * 0.37,
-              Math.random() - 0.5,
-            ),
-          ),
-        0xffda86,
-        0.105,
-        0.027,
-      );
   }
   tick(dt) {
     this.cd -= dt;
     this.hit -= dt;
-    if (this.index >= 0 && this.p.hp > 0) {
+    if (this.throwing) {
+      const o = this.throwing,
+        rig = this.p.rig;
+      const t = 1 - o.windup / 0.46;
+      const pin = o.g.getObjectByName("ring");
+      if (pin) {
+        pin.position.x = 0.045 + t * 0.27;
+        pin.visible = t < 0.34;
+      }
+      const arm = rig.arms[1];
+      arm.arm.rotation.set(2.72 - t * t * 1.42, 0, 0.48);
+      arm.fore.rotation.set(-1.56 * (1 - t), 0, 0);
+      o.g.position.copy(arm.fore.localToWorld(new V(0, -0.35, 0)));
+      rig.grip.visible = false;
+      o.windup -= dt;
+      if (o.windup <= 0) {
+        rig.grip.visible = true;
+        o.v.copy(this.p.forward).multiplyScalar(16).addScaledVector(up, 5);
+        this.throwing = null;
+        this.game.sound.play("handle");
+      }
+    } else if (this.index >= 0 && this.p.hp > 0) {
       const gun = this.equipped.gun;
       const t =
         this.reload > 0
@@ -440,10 +514,26 @@ export class Combat {
           : 0;
       gun.rotation.z = -0.88 * t;
       gun.position.y = -0.08 * t;
-      if ((this.index < 4 || this.index === 7) && !this.game.keys.free) {
+      if ((this.index < 4 || this.index >= 7) && !this.game.keys.free) {
         const p = this.p;
         const aim = this.w.trace(p.camera.position, p.forward, 150).point;
         this.p.rig.align(aim);
+        if (t > 0) {
+          const rig = p.rig,
+            progress = 1 - this.reload / this.defs[this.index].reload;
+          const travel = Math.sin(
+            Math.PI * T.MathUtils.clamp((progress - 0.12) / 0.71, 0, 1),
+          );
+          rig.grip.rotation.x -= 0.29 * t;
+          rig.grip.position.y += 0.075 * t;
+          rig.reloadMotion = { t, travel };
+          rig.solveArms(true, false);
+          rig.reloadMotion = null;
+          if (this.magPart)
+            this.magPart.position
+              .copy(this.magRest)
+              .addScaledVector(up, -travel * 0.215);
+        }
       }
     }
     if (this.reload > 0 && (this.reload -= dt) <= 0) {
@@ -452,18 +542,22 @@ export class Combat {
       a[0] += n;
       a[1] -= n;
       this.reload = 0;
+      this.resetPose();
+      this.reloads = (this.reloads || 0) + 1;
     }
-    if (
-      this.game.keys.fire &&
-      this.index >= 0 &&
-      this.index < 3 &&
-      (this.mode || this.index === 2)
-    )
-      this.shoot();
+    if (this.burst && this.cd <= 0) {
+      this.burst--;
+      this.shoot(this.index, true);
+    } else if (this.game.keys.fire && this.mode === "AUTO")
+      this.shoot(this.index, true);
     for (const a of this.actors) a.tick(dt, this.game);
     for (const ally of this.friends) ally.tick(dt, this.game);
     this.detected = this.actors.some((a) => a.hp > 0 && a.sees);
-    if (this.mission === 1 && this.p.p.distanceTo(this.kits[1].position) < 8) {
+    if (
+      !this.game.campaign &&
+      this.mission === 1 &&
+      this.p.p.distanceTo(this.kits[1].position) < 8
+    ) {
       this.mission = 2;
       this.game.say("Objective reached");
     }
@@ -471,6 +565,7 @@ export class Combat {
       const o = this.projectiles[n],
         { g, i, v } = o,
         p = g.position;
+      if (o.windup > 0) continue;
       o.life -= dt;
       let boom = o.life <= 0;
       if (i === 4)

@@ -11,8 +11,18 @@ export function draw(game) {
     H = h / scale;
   c.scale(scale, scale);
   const si = cfg.lang === "si";
+  if (game.campaign?.film) {
+    game.campaign.draw(c, W, H);
+    c.restore();
+    return;
+  }
   if (game.mapOpen) {
     chart(game, c, W, H);
+    c.restore();
+    return;
+  }
+  if (game.binoculars || game.scoped) {
+    game.campaign.draw(c, W, H);
     c.restore();
     return;
   }
@@ -76,7 +86,7 @@ export function draw(game) {
   }
   rect(-r, 0, r * 2, 0.85, "#211d1fa3");
   rect(0, -r, 0.85, r * 2, "#211d1fa3");
-  for (const ally of b.friends) {
+  for (const ally of game.campaign?.solo ? [] : b.friends) {
     const dx = (ally.p.x - p.p.x) * 4.5,
       dz = (ally.p.z - p.p.z) * 4.5;
     dot(dx, dz, 4.9, "#143957");
@@ -156,10 +166,8 @@ export function draw(game) {
         ? si
           ? "පුරවමින්"
           : "RELOAD"
-        : i < 3
-          ? i === 2 || b.mode
-            ? "AUTO"
-            : "SEMI"
+        : b.defs[i].automatic
+          ? b.mode
           : i === 4
             ? "PLACE"
             : i === 5
@@ -208,7 +216,15 @@ export function draw(game) {
   const pickup = b.nearest;
   const key = cfg.keys.use.replace("Key", "");
   let msg = game.noteTime > 0 ? game.note : "";
-  if (!msg && pickup && p.aim < 0.1) {
+  if (
+    !msg &&
+    pickup &&
+    p.aim < 0.1 &&
+    !(
+      game.campaign.distance < 2.6 &&
+      [7, 11, 12, 13].includes(game.campaign.stage)
+    )
+  ) {
     if (!pickup.g)
       msg =
         "[" +
@@ -235,6 +251,7 @@ export function draw(game) {
     rect((W - ww) / 2, H - 162, ww, 25, dark);
     text(msg.toUpperCase(), W / 2, H - 145, 11, white, "center");
   }
+  game.campaign?.draw(c, W, H);
   if (p.hp <= 0) {
     rect(0, 0, W, H, "#10060491");
     text(

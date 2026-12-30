@@ -119,7 +119,7 @@ export const houses = bases.flatMap(([x, z], i) =>
       ],
 );
 export const zones = [
-  "Kandura Range",
+  "Gamunu",
   "Echo Outpost",
   "Hill Village",
   "East Station",
@@ -145,6 +145,7 @@ export class World extends Collision {
     this.scene = scene;
     this.chunks = new Map();
     this.queue = [];
+    this.brush = [];
     this.sun = new T.DirectionalLight(0xffdda1, 2.45);
     this.sun.castShadow = true;
     Object.assign(this.sun.shadow.camera, {
@@ -401,6 +402,7 @@ export class World extends Collision {
       flora = seeded(2389 + cx * 127 + cz * 41),
       ground = new Batch(),
       blocks = [],
+      cover = [],
       group = new T.Group();
     const h = this.sim.height,
       step = detail ? 2 : 4;
@@ -426,6 +428,7 @@ export class World extends Collision {
       if (
         !landmark &&
         (this.sim.water(x, z) < 1 ||
+          (Math.abs(x - 97) < 7 && z > -81 && z < -27) ||
           Math.abs(x - 11) < 4.4 ||
           Math.abs(z - 14) < 3 ||
           bases.some(
@@ -514,6 +517,9 @@ export class World extends Collision {
           continue;
         const nearRange = Math.abs(x) < 6 && Math.abs(z + 12) < 17;
         if (nearRange) continue;
+        const spot = new V(x, h(x, z), z);
+        cover.push(spot);
+        this.brush.push(spot);
         crown(floras, x, h(x, z) - 0.13, z, 0.38 + flora() * 0.77, flora, 7);
       }
       if (cx === 0 && cz === 0)
@@ -555,11 +561,13 @@ export class World extends Collision {
     leaf.build(group, fronds);
     floras.build(group, leaves);
     this.scene.add(group);
-    return { group, blocks, detail, cx, cz };
+    return { group, blocks, detail, cx, cz, cover };
   }
   free(key) {
     const c = this.chunks.get(key);
     if (!c) return;
+    const old = new Set(c.cover);
+    this.brush = this.brush.filter((p) => !old.has(p));
     for (const b of c.blocks) this.remove(b);
     this.scene.remove(c.group);
     c.group.children.forEach((o) =>

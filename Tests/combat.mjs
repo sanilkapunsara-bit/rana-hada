@@ -101,10 +101,21 @@ assert.equal(c.projectiles.length, 0, "rocket detonation");
 assert(a.hp <= 0, "rocket damage");
 tick(28);
 c.shoot(5);
+assert(c.throwing);
+tick(28);
+assert(!c.throwing);
 tick(120);
 assert.equal(c.projectiles.length, 1);
 tick(40);
 assert.equal(c.projectiles.length, 0, "grenade timed detonation");
+// Isolate guard perception from other actors' gunfire and radio calls.
+const squad = c.friends.splice(0);
+for (const other of c.actors)
+  if (other.guard && other !== guard) {
+    other.p.set(310, 0, 310);
+  }
+guard.hp = 100;
+guard.gun.visible = true;
 guard.p.set(0, 0, -26);
 guard.alert = 0;
 guard.rig.root.rotation.y = Math.PI;
@@ -145,6 +156,33 @@ tick(184);
 assert.equal(p.hp, 100);
 g.hurt(12);
 assert.equal(p.hp, 100);
+// Restore the team and verify a real cover destination and shared combat.
+c.friends.push(...squad);
+p.p.set(-12, 0, -2);
+for (const a of squad) {
+  a.cover = null;
+  a.hold = 0;
+  a.path = [];
+  a.p.copy(p.p);
+  a.p.z += 1;
+}
+tick(360);
+assert(
+  squad[0].cover && squad[0].p.distanceTo(squad[0].cover) < 1.5,
+  "ally reached cover inside a building",
+);
+guard.hp = 100;
+guard.gun.visible = true;
+guard.p.set(-12, 0, -3);
+const random = Math.random;
+try {
+  Math.random = () => 0.2;
+  g.safe = 20;
+  tick(300);
+  assert(guard.hp <= 0, "squad defeated a visible threat");
+} finally {
+  Math.random = random;
+}
 for (const [x, z] of bases) {
   const loc = new Vector3(x, sim.height(x, z), z);
   for (let i = 0; i < 50; i++) w.stream(loc, 1);

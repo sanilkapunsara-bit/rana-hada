@@ -1,3 +1,6 @@
+import { Campaign } from "./campaign.js";
+import { Weather } from "./weather.js";
+import { Particles } from "./particles.js";
 import { loadModels } from "./models.js";
 import { portrait } from "./preview.js";
 import { itemWeight } from "./inventory.js";
@@ -37,7 +40,10 @@ export class Game {
     this.player = new Player(this.world, this.camera, cfg);
     this.checkpoint = new V(...(save.spawn || [0, 0, 0]));
     this.player.p.copy(this.checkpoint);
+    this.player.hp = save.hp > 0 ? Math.min(save.hp, 100) : 100;
     this.player.firstPerson = !!save.firstPerson;
+    this.keys = {};
+    this.fx = new Particles(this.world);
     this.combat = new Combat(this, defs, save);
     this.effects = [];
     this.pool = 0;
@@ -59,6 +65,8 @@ export class Game {
       this.stepTime =
         0;
     this.safe = 4;
+    this.campaign = new Campaign(this, save);
+    this.weather = new Weather(this);
     this.pause(true);
     this.resize();
     this.say(
@@ -79,7 +87,7 @@ export class Game {
     try {
       p.firstPerson = true;
       p.follow(0);
-      if ([0, 1, 2, 3, 7].includes(this.combat.index)) {
+      if ([0, 1, 2, 3].includes(this.combat.index) || this.combat.index >= 7) {
         rig.align(p.camera.position.clone().addScaledVector(p.forward, 100));
       }
       this.lighting.render(this.world, this.camera, this.cfg, this.time);
@@ -114,9 +122,15 @@ export class Game {
     this.write({
       time: this.time,
       spawn: this.checkpoint.toArray(),
-      slots: c.slots.map((t) => (t ? { i: t.i, ammo: t.ammo } : null)),
+      slots: c.slots.map((t) =>
+        t ? { i: t.i, ammo: t.ammo, mode: t.mode } : null,
+      ),
       slot: c.slot,
       mission: c.mission,
+      stage: this.campaign?.stage,
+      armory: true,
+      meds: c.meds,
+      hp: this.player.hp,
       firstPerson: this.player.firstPerson,
       index: c.index,
       kills: c.kills,
@@ -158,6 +172,7 @@ export class Game {
     const p = this.player;
     p.hp = Math.max(0, p.hp - n);
     this.damage = 1;
+    this.fx?.hit(p.p.clone().add(new V(0, 1, 0)), true);
     if (p.hp <= 0) {
       this.dead = 3;
       for (const key in this.keys) this.keys[key] = false;
@@ -173,6 +188,15 @@ export class Game {
   }
   action(name, down) {
     if (this.paused || this.dead) return;
+    if (this.campaign?.film) {
+      if (down && name === "skip") this.campaign.finishFilm();
+      return;
+    }
+    if (name === "binoculars" && down && !this.mapOpen) {
+      this.binoculars = !this.binoculars;
+      this.keys.fire = false;
+      return;
+    }
     if (name === "map" && down) {
       this.mapOpen = !this.mapOpen;
       this.keys.fire = this.keys.aim = this.keys.free = false;
@@ -206,9 +230,9 @@ export class Game {
     if (name === "reload") c.load();
     if (name === "grenade") c.shoot(5);
     if (name === "fire") c.shoot();
-    if (name === "mode" && (c.index === 0 || c.index === 1)) c.mode = !c.mode;
+    if (name === "mode") c.cycle();
     if (name === "drop") c.drop();
-    if (name === "use") c.interact();
+    if (name === "use" && !this.campaign?.interact()) c.interact();
     if (name.startsWith("slot")) c.select(Number(name.slice(4)) - 1);
   }
   update(dt) {
@@ -218,6 +242,11 @@ export class Game {
     this.time += dt;
     this.safe -= dt;
     this.noteTime -= dt;
+    this.fx?.tick(dt);
+    if (this.campaign?.film) {
+      this.campaign.tick(dt);
+      return;
+    }
     this.damage = Math.max(0, this.damage - dt * 1.6);
     if (this.dead) {
       p.rig.pose(dt, 0, 0, false, true, false, 0, true);
@@ -237,7 +266,18 @@ export class Game {
         this.sound.play("step");
       }
     }
+    this.scoped =
+      !this.binoculars && p.aim > 0.8 && [8, 9, 10].includes(c.index);
+    if (this.binoculars || this.scoped) {
+      p.rig.root.visible = false;
+      this.camera.position.copy(p.p);
+      this.camera.position.y += p.height * 0.9;
+      this.camera.fov = this.scoped ? 13 : 17;
+      this.camera.updateProjectionMatrix();
+      this.camera.updateMatrixWorld();
+    }
     c.tick(dt);
+    this.campaign?.tick(dt);
     for (const m of this.effects)
       if (m.visible && (m.life -= dt) <= 0) m.visible = false;
     if ((this.autosave += dt) > 12) {
@@ -247,6 +287,7 @@ export class Game {
   }
   render() {
     this.world.tick(this.player.p, this.time, this.cfg.quality, this.camera);
+    this.weather.tick();
     this.lighting.render(this.world, this.camera, this.cfg, this.time);
     draw(this);
   }

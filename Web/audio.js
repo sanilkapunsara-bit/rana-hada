@@ -5,7 +5,7 @@ export class Sound {
     if (!ctx) return;
     // Allow the first shots to use the synthesized fallback during decoding.
     this.ready = Promise.all(
-      ["shot", "heavy", "reload", "boom"].map(async (type) => {
+      ["shot", "heavy", "reload", "boom", "step", "rotor"].map(async (type) => {
         try {
           const response = await fetch("./Sounds/" + type + ".mp3");
           if (!response.ok) throw new Error(response.statusText);
@@ -30,6 +30,24 @@ export class Sound {
     g.gain.value = 0.079;
     source.connect(f).connect(g).connect(ctx.destination);
     source.start();
+    this.wind = g;
+    this.windFilter = f;
+  }
+  atmosphere(rain, rotor) {
+    const c = this.ctx;
+    if (!c) return;
+    this.wind.gain.setTargetAtTime(0.079 + rain * 0.14, c.currentTime, 0.25);
+    this.windFilter.frequency.value = 640 + rain * 4400;
+    if (rotor && !this.rotor && this.clips.has("rotor")) {
+      const src = c.createBufferSource();
+      src.loop = true;
+      src.buffer = this.clips.get("rotor");
+      this.rotor = c.createGain();
+      this.rotor.gain.value = 0;
+      src.connect(this.rotor).connect(c.destination);
+      src.start();
+    }
+    this.rotor?.gain.setTargetAtTime(rotor ? 0.47 : 0, c.currentTime, 0.25);
   }
   play(type, vol = 1) {
     const c = this.ctx;
@@ -53,7 +71,8 @@ export class Sound {
       src.playbackRate.value =
         type === "reload" ? 1 : 0.96 + Math.random() * 0.08;
       g.gain.value =
-        vol * { shot: 0.63, heavy: 0.6, reload: 0.46, boom: 0.79 }[type];
+        vol *
+        { step: 0.32, shot: 0.63, heavy: 0.6, reload: 0.46, boom: 0.79 }[type];
       src.connect(g).connect(c.destination);
       src.start();
       return;

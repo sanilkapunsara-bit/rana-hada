@@ -2,7 +2,7 @@
 
 **[Play Rana Hada in your browser](https://sanilkapunsara-bit.github.io/rana-hada/)**
 
-![In-game view of the woodland uniform and Kandura training range](Screenshots/kandura.jpg)
+![Flight from Gamunu](Screenshots/flight.jpg)
 
 A single-player first- and third-person military training sandbox set in a fictional Sri Lankan highland district. Use a desktop keyboard and mouse. The hosted game requires no installation, account, database or application server.
 
@@ -35,37 +35,43 @@ The following graphics features apply to the standalone browser build.
 - **Volumetric sunlight** integrates shadowed light along the viewing ray up to scene depth. Select Medium or High to enable directional shadows and shafts.
 - **Color grading** offers Neutral, Highlands and Cool. Settings persist in browser storage.
 
-## First patrol
+## Gamunu training and Silent Canopy
 
-1. Fire at the three range targets. One moves sideways. Targets reset automatically. Hold the right mouse button to aim. Press **V** to switch between first and third person.
-2. Move right to the green medical box with a white cross. Press **F** nearby to refill ammunition, restore health and save a checkpoint.
-3. Move left of spawn and go prone to crawl under the practice tunnel. Try standing while underneath it.
-4. Move north past the range to encounter patrols. The lower compass shows friendly teammates in blue. A yellow ring means a guard sees you. Press **M** for a live map showing the squad and the mission marker at Echo Outpost. The simulation continues while you read the map. Follow the asphalt north or south, or use the east–west dirt road to explore. The river runs through the west. The lake is southeast of the range.
-5. Checkpoint, loadout, dropped weapons, ammunition, kill count and day clock save in this browser under the site path. The game saves periodically, on pause, and when leaving the page. A reload returns you to the saved checkpoint. Enemies, temporary projectiles and active mines reset. Clearing site storage clears saves and controls.
+The browser edition starts at Gamunu. Press **Enter** to skip a cinematic. The menu language changes the interface and objective text. Dialogue subtitles stay in Sinhala. The pilot, teammate and guard have recorded Sinhala lines. Instructor dialogue appears as subtitles.
+
+1. Sprint through the first gate and turn through the second one. Jump the hurdle. Go prone to crawl under the tunnel. Stand up at the far end and return to the firing line.
+2. Hold the right mouse button and fire at a range target with the left button. Reload and follow the gold marker to the helicopter. Use **F** to board.
+3. After the [insertion sequence](Screenshots/insertion.jpg), approach the scouting point alone. Press **N** and keep the bunker in the binocular view until the progress bar fills. Getting detected before scouting is complete resets this section.
+4. Complete the bunker encounter and use **F** at the two indicated game objectives. Return to the extraction marker and press **F** to fly home. Free patrol remains available afterward.
+5. **M** shows the current objective. Blue markers indicate allies. The ring turns yellow on detection. Solo play hides teammates. Outside solo play, teammates follow the player, seek bushes and rooms when the player stops and can engage guards.
+6. Weather shifts between clear skies, rainfall and fog as the daylight cycle runs. Medium and High enable moving shadows. Current stage, checkpoint, carried equipment, health, medicines, drops and clock are stored locally in the browser. Loading a solo stage returns the player to the landing zone. Partial patrol eliminations and projectiles reset.
 
 | Default input | Action |
 |---|---|
 | W A S D | Move or strafe at a run |
 | Left Ctrl / Left Shift | Walk / sprint |
-| Space / C / Z | Jump / toggle crouch / toggle prone |
+| Space / B / Z | Jump / toggle crouch / toggle prone |
 | Mouse / Left Alt | Rotate camera / hold to look around independently |
 | Right mouse / Q | Aim / switch shoulder |
 | Left mouse | Shoot, throw or place selected item |
 | 1 / 2 / 3 | Primary rifle / secondary rifle / field knife |
 | 4 / 5 / 6 | RPG or grenade launcher / Claymore mine / hand grenade |
 | G | Quick throw grenade |
-| R / B | Reload / rifle automatic or semi-automatic |
+| R / C | Reload / cycle Safe, Single, three-round Burst and Auto on automatic weapons |
+| N / Enter | Binoculars / skip cinematic |
 | H / X / F | Holster or draw / drop / interact or pick up |
 | M / V | Toggle tactical map / change perspective |
 | Tab / Escape | Inventory / pause and release mouse |
 
 ### Inventory and loot
 
+Collect bandages, a first aid kit, morphine or painkiller pills near the green supply box using **Tab** or **F**. The four consumables count toward the weight limit. Click a medical item in the carried list to restore game health when injured. The supply box itself refills ammunition, heals and saves a checkpoint.
+
 [Inventory preview](Screenshots/inventory.jpg) · [Tactical map](Screenshots/map.jpg)
 
 Press **Tab** to see nearby items, a preview of your operator and a list of equipment. Click a weapon to equip it, or click its **↓** button to drop it. Filter the Ground list by type. The small map tile opens the tactical map. Pick up a fallen guard’s weapon by standing nearby and using **F** or the Ground panel. Your gear and ammunition must fit within 32 kg. Resupply boxes refill only the items you carry, up to this limit.
 
-Each of the two rifle slots accepts a Type 56-1, Type 56-2 or PKMG. Both slots can hold the same model, and each weapon keeps its own ammunition. The launcher slot holds one RPG or one grenade launcher. Both launchers and a PKMG are on the ground at the start of the range. Back-mounted weapons hide during shoulder zoom to keep the camera clear.
+Eight weapons lie about four metres toward the first training gate. Walk beside the row and use Tab to inspect nearby items. Either firearm slot can hold an AWP Ember Drake, AWM, SVD, AK-47, pistol, M16A4, MP4, Uzi, Type 56-1, Type 56-2 or PKMG. MP4 is the in-game name for a compact automatic. Some models share geometry. The sniper profiles use a magnified sight. Both slots can hold the same model, and each weapon keeps its own ammunition. The launcher slot holds one RPG or one grenade launcher. Both launchers and a PKMG are on the ground at the start of the range. Back-mounted weapons hide during shoulder zoom to keep the camera clear.
 
 **Controls** lets you rebind actions. Selecting an occupied key swaps actions. Browsers reserve some shortcuts and can always use Escape to exit mouse capture. **Settings** provides sensitivity, camera distance, graphics, FPS, sound and fullscreen. Losing focus pauses the game. Click Resume to capture the mouse again.
 
@@ -119,7 +125,7 @@ $env:OPERA_GX = (Get-ChildItem "$env:LOCALAPPDATA\Programs\Opera GX\*\opera.exe"
 node Tests/browser.cjs chrome msedge firefox opera
 ```
 
-With the server running on port 8062, `node Tests/visuals.cjs` checks PBR maps, GPU instances, HDR lighting, reflection toggles and screenshots of the menu, range, lake and night. Run `node Tests/performance.cjs` for short camera sweeps at the range and lake. `node Tests/preview.cjs` writes menu and gameplay screenshots into the ignored .local folder. The query string `?test` exposes simulation state for these tests. It is optional for gameplay.
+With the server running on port 8062, `node Tests/campaign.cjs` exercises the training and solo objective transitions, weapon variants and healing with controlled positions and simulated encounters. Set `CAPTURE=1` to capture campaign screenshots. Then `node Tests/visuals.cjs` checks PBR maps, GPU instances, HDR lighting, reflection toggles and screenshots of the menu, range, lake and night. Run `node Tests/performance.cjs` for short camera sweeps at the range and lake. `node Tests/preview.cjs` writes menu and gameplay screenshots into the ignored .local folder. The query string `?test` exposes simulation state for these tests. It is optional for gameplay.
 
 ## Unity and Windows development
 

@@ -222,6 +222,14 @@ export class Soldier {
         .applyQuaternion(this.grip.quaternion)
         .add(this.grip.position)
         .sub(arm.position);
+      if (!i && this.reloadMotion) {
+        const { t, travel } = this.reloadMotion;
+        const mag = new V(-0.077, -0.135 - 0.195 * travel, -0.105)
+          .applyQuaternion(this.grip.quaternion)
+          .add(this.grip.position)
+          .sub(arm.position);
+        target.lerp(mag, Math.min(1, t * 2.8));
+      }
       const reach = target.length();
       // The forward hand needs extra reach as the camera moves to eye level.
       if (this.skin && !i)

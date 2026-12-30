@@ -1,4 +1,4 @@
-﻿import * as T from "three";
+import * as T from "three";
 import { texture, breeze } from "./materials.js";
 
 export function finish(file) {
@@ -148,7 +148,10 @@ export function sky(fog) {
  void main(){
  vec3 p=normalize(v);float q=max(dot(p,sun),0.);
  float a=atan(p.x,-p.z);float y=asin(p.y);
- vec3 clouds=texture2D(pano,vec2(.5+a/6.28318,.5+y/3.14159)).rgb;
+ vec2 uv=vec2(.5+a/6.28318,.5+y/3.14159);
+ vec2 dx=dFdx(uv),dy=dFdy(uv);
+ dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+ vec3 clouds=textureGrad(pano,uv,dx,dy).rgb;
  vec3 col=mix(fog,mix(vec3(.011,.019,.039),clouds*1.16,day),smoothstep(-.12,.45,y));
  col+=vec3(1.,.73,.36)*(pow(q,9.)*.41+pow(q,170.)*.75+pow(q,2300.)*7.)*day;
  for(int i=0;i<3;i++){

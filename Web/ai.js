@@ -1,3 +1,4 @@
+import { houses } from "./world.js";
 import { model } from "./weapons.js";
 import { V, Soldier, part } from "./rig.js";
 import { Box3, CylinderGeometry } from "three";
@@ -91,6 +92,13 @@ export class Actor {
     this.replan = 0;
   }
   bounds() {
+    if (this.guard && this.stance) {
+      const prone = this.stance === 2;
+      return this.box.setFromCenterAndSize(
+        this.p.clone().add(new V(0, prone ? 0.33 : 0.65, 0)),
+        new V(prone ? 1.28 : 0.78, prone ? 0.66 : 1.3, prone ? 1.28 : 0.68),
+      );
+    }
     return this.box.setFromCenterAndSize(
       this.p.clone().add(new V(0, this.guard ? 0.93 : 1.34, 0)),
       this.guard ? new V(0.72, 1.86, 0.62) : new V(0.81, 1.12, 0.19),
@@ -141,17 +149,116 @@ export class Actor {
       this.p.copy(target);
       this.path = [];
     }
+    const squad = game.combat.friends;
+    this.hold = player.speed < 0.25 ? (this.hold || 0) + dt : 0;
+    if (this.hold < 1) {
+      if (this.cover) this.path = [];
+      this.cover = null;
+    } else if (!this.cover) {
+      const spots = this.w.brush
+        .filter(
+          (q) => q.distanceTo(player.p) < 10 && q.distanceTo(player.p) > 2,
+        )
+        .sort(
+          (a, b) => a.distanceToSquared(target) - b.distanceToSquared(target),
+        );
+      for (const [x, z] of houses)
+        if (Math.hypot(x - player.p.x, z - player.p.z) < 16) {
+          const room = new V(x, this.w.sim.height(x, z), z + 1);
+          if (idx === 0) spots.unshift(room);
+          else spots.push(room);
+        }
+      this.cover =
+        spots.find(
+          (q) =>
+            !this.w.blocked(q, 1.86) &&
+            !squad.some((a) => a.cover && q.distanceTo(a.cover) < 2),
+        ) || target.clone();
+      this.path = [];
+      // A house has one doorway on its south face. Approach it from outside.
+      for (const [x, z] of houses)
+        if (this.cover.x === x && this.cover.z === z + 1) {
+          this.path = [new V(x, this.w.sim.height(x, z + 4), z + 4)];
+          break;
+        }
+      if (idx === 0 && game.clock > (this.nextCall ?? 8)) {
+        game.radio?.say("hide", false);
+        this.nextCall = game.clock + 38;
+      }
+    }
+    if (this.cover) target.copy(this.cover);
     const d = this.p.distanceTo(target);
     const speed =
       d < 0.82 ? 0 : this.moveTo(target, Math.min(8.8, d * 1.18), dt);
     if (!speed) this.rig.root.rotation.y = player.rig.root.rotation.y;
-    this.rig.pose(dt, speed, player.stance, false, true, false, 0);
+    this.cool -= dt;
+    const eye = this.p.clone().add(new V(0, 1.28, 0));
+    if ((this.scan = (this.scan || 0) - dt) <= 0) {
+      this.scan = 0.22;
+      this.enemy = game.combat.actors
+        .filter(
+          (a) =>
+            a.guard &&
+            a.rig.root.visible &&
+            a.hp > 0 &&
+            a.p.distanceTo(this.p) < 29,
+        )
+        .find((a) => {
+          const to = a.bounds().getCenter(new V()).sub(eye);
+          return (
+            this.w.trace(eye, to.clone().normalize(), to.length()).d >=
+            to.length() - 0.05
+          );
+        });
+    }
+    const a = this.enemy,
+      engage = a?.hp > 0;
+    this.rig.pose(
+      dt,
+      speed,
+      this.cover && !speed ? 1 : player.stance,
+      engage,
+      true,
+      false,
+      0,
+    );
+    if (!engage) return;
+    const goal = a.bounds().getCenter(new V());
+    this.rig.root.rotation.y = Math.atan2(this.p.x - goal.x, this.p.z - goal.z);
+    this.rig.align(goal);
+    if (this.cool > 0) return;
+    this.cool = 0.78 + Math.random() * 0.63;
+    const muzzle = this.gun.getObjectByName("muzzle").getWorldPosition(new V()),
+      v = goal.clone().sub(muzzle);
+    if (
+      this.w.trace(muzzle, v.clone().normalize(), v.length()).d <
+      v.length() - 0.06
+    )
+      return;
+    game.radio?.say("contact", false);
+    game.sound.play("shot", 0.28);
+    game.fx?.shot(this.gun);
+    a.hear(this.p);
+    if (Math.random() < 0.58) {
+      game.combat.strike(a, 29);
+      if (a.hp <= 0) game.radio?.say("down", false);
+    }
   }
   tick(dt, game) {
     const { p, w, rig } = this,
       player = game.player,
       d = p.distanceTo(player.p);
     rig.root.visible = d < 112;
+    if (this.friendly && game.campaign?.solo) {
+      rig.root.visible = false;
+      this.p.copy(player.p);
+      return;
+    }
+    if (this.missionGuard && game.campaign?.stage < 8) {
+      rig.root.visible = false;
+      this.sees = false;
+      return;
+    }
     if (this.friendly) {
       this.replan -= dt;
       this.follow(dt, game);
@@ -166,7 +273,7 @@ export class Actor {
     if (this.hp <= 0) {
       if (this.guard) rig.pose(dt, 0, 0, false, true, false, 0, true);
       else rig.root.rotation.x = Math.max(-1.5, rig.root.rotation.x - dt * 6);
-      if (this.timer <= 0 && (!this.guard || d > 20)) {
+      if (this.timer <= 0 && (!this.guard || (d > 20 && !this.missionGuard))) {
         this.hp = this.guard ? 100 : 36;
         if (this.guard) {
           this.gun.visible = true;
@@ -185,7 +292,31 @@ export class Actor {
     }
     if (d > 76) return;
     const origin = p.clone();
-    origin.y += 1.41;
+    origin.y += [1.41, 1.02, 0.45][this.stance || 0];
+    if (this.footNoise > 0) this.footNoise -= dt;
+    if (
+      player.speed > 1 &&
+      player.grounded &&
+      d < (player.sprinting ? 17 : player.stance ? 3 : 8) &&
+      !(this.footNoise > 0)
+    ) {
+      this.hear(player.p);
+      this.footNoise = 0.9;
+      game.radio?.say("noise", false);
+    }
+    if (
+      this.missionGuard &&
+      game.campaign?.stage < 10 &&
+      d > 16 &&
+      !(this.alert > 0)
+    ) {
+      this.stance = 0;
+      const destination = this.home.clone();
+      destination.z += Math.sin(game.time * 0.52 + this.home.x) * 2;
+      const gait = this.moveTo(destination, 1.08, dt);
+      rig.pose(dt, gait, 0, false, true, false, 0);
+      return;
+    }
     const goal = player.p.clone();
     goal.y += player.height * 0.7;
     const v = goal.clone().sub(origin),
@@ -202,6 +333,7 @@ export class Actor {
     const los = detects && w.trace(origin, v, length).d >= length - 0.04;
     this.sees = los;
     if (los) {
+      if (!this.alert) game.radio?.say("alert", false);
       if (!(this.radio > 0)) {
         for (const other of game.combat.actors)
           if (other !== this && other.p.distanceTo(p) < 24 && !other.sees)
@@ -222,7 +354,7 @@ export class Actor {
       this.state = "attack";
       rig.root.lookAt(goal.x, p.y, goal.z);
       rig.root.rotateY(Math.PI);
-      if (d > 7 && this.cool > 0.28) {
+      if (d > 7 && this.cool > 0.28 && this.stance !== 2) {
         const side = Math.sin(this.phase * 1.35) > 0 ? 1 : -1;
         const q = p
           .clone()
@@ -233,7 +365,9 @@ export class Actor {
           speed = 1.65;
         }
       }
-      rig.pose(dt, speed, 0, true, true, false, 0);
+      this.stance =
+        d > 12 && Math.sin(this.phase * 0.92) > 0.36 ? 2 : d > 6 ? 1 : 0;
+      rig.pose(dt, speed, this.stance, true, true, false, 0);
       rig.align(goal);
       if (this.cool <= 0 && !this.mag) {
         this.cool = 2.5;
@@ -259,7 +393,14 @@ export class Actor {
         this.mag--;
         this.cool = 0.92 + Math.random() * 0.6;
         game.sound.play("shot", 0.39);
-        game.effect(muzzle, goal, 0xffbd56, 0.07);
+        game.fx?.shot(this.gun);
+        game.effect(
+          muzzle,
+          muzzle.clone().addScaledVector(v, 0.08),
+          0xffbd56,
+          0.03,
+          0.027,
+        );
         if (Math.random() < 0.74 - d * 0.008 - player.speed * 0.024)
           game.hurt(7 + Math.random() * 6);
       }
@@ -281,7 +422,16 @@ export class Actor {
         speed = 1.27;
       }
       if (target) speed = this.moveTo(target, speed, dt);
-      rig.pose(dt, speed, 0, false, true, false, 0);
+      this.stance = this.alert && !speed ? 1 : 0;
+      if (
+        speed &&
+        d < 14 &&
+        (this.stepClock = (this.stepClock || 0) - dt) <= 0
+      ) {
+        this.stepClock = 0.56;
+        game.sound.play("step", 0.36);
+      }
+      rig.pose(dt, speed, this.stance, false, true, false, 0);
     }
   }
 }

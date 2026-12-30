@@ -26,6 +26,8 @@ fs.mkdirSync(".local", { recursive: true });
     await shot("start");
     await p.click("#play");
     await p.waitForFunction(() => window.testGame?.clock > 2);
+    await p.keyboard.press("Enter");
+    await p.evaluate(() => (testGame.player.yaw = 0));
     const stats = await p.evaluate(() => {
       const g = testGame,
         w = g.world;

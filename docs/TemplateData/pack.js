@@ -27,13 +27,17 @@ export function inventory(game, box, redraw, resume, pretty) {
   for (const t of c.nearby) {
     const reason = c.canTake(t),
       take = node(list, "button", "take");
-    take.dataset.group = t.i < 3 ? 1 : t.i === 3 || t.i === 7 ? 2 : 3;
+    take.dataset.group =
+      t.i < 3 || (t.i >= 8 && t.i <= 15) ? 1 : t.i === 3 || t.i === 7 ? 2 : 3;
     take.append(game.portrait(t.g));
     node(
       take,
       "span",
       "",
-      c.defs[t.i].title + "   ·   " + game.mass(t).toFixed(1) + " kg",
+      ((si && c.defs[t.i].si) || c.defs[t.i].title) +
+        "   ·   " +
+        game.mass(t).toFixed(1) +
+        " kg",
     );
     node(
       take,
@@ -148,6 +152,26 @@ export function inventory(game, box, redraw, resume, pretty) {
       c.defs[item.i].title + "   ·   " + (si ? "අමතර පතොරම්" : "Reserve rounds"),
     );
     node(row, "span", "", item.ammo[1]);
+  }
+  if (c.meds.some(Boolean)) {
+    node(
+      supplies,
+      "div",
+      "medTitle",
+      (si ? "සෞඛ්‍යය" : "Health") + "   " + Math.ceil(game.player.hp) + " / 100",
+    );
+    c.meds.forEach((n, j) => {
+      if (!n) return;
+      const def = c.defs[16 + j],
+        button = node(supplies, "button", "medUse");
+      node(button, "span", "", "✚   " + (si ? def.si : def.title) + "  × " + n);
+      node(button, "span", "", (si ? "භාවිතය" : "Use") + "  +" + def.heal);
+      button.disabled = game.player.hp >= 100 || game.player.hp <= 0;
+      button.onclick = () => {
+        c.useMed(j);
+        redraw();
+      };
+    });
   }
   const kit = node(load, "div", "kit");
   const chart = node(kit, "button", "mapItem");

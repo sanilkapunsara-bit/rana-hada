@@ -125,6 +125,12 @@ async function run(browser) {
     const until = (fn) => page.waitForFunction(fn);
     const read = (fn) => page.evaluate(fn);
     await until(() => window.testGame?.clock > 0.25);
+    if (await read(() => !!testGame.campaign.film))
+      await page.keyboard.press("Enter");
+    await read(() => {
+      testGame.player.yaw = 0;
+      testGame.player.pitch = 0;
+    });
     console.log(
       "Loaded",
       await read(() => [
@@ -135,7 +141,7 @@ async function run(browser) {
     );
     assert.equal(await read(() => testGame.cfg.dist), 3.6);
     assert(await read(() => testGame.player.rig.skin.isSkinnedMesh));
-    await page.waitForFunction(() => testGame.sound.clips.size === 4);
+    await page.waitForFunction(() => testGame.sound.clips.size === 6);
     assert.equal(await read(() => testGame.cfg.music), 0.37);
     assert(
       await read(
@@ -231,7 +237,11 @@ async function run(browser) {
     await page.keyboard.press("q");
     assert.equal(await read(() => testGame.player.side), -1);
     await page.keyboard.press("q");
-    await page.keyboard.press("c");
+    for (const mode of ["SAFE", "SINGLE", "BURST", "AUTO"]) {
+      await page.keyboard.press("c");
+      assert.equal(await read(() => testGame.combat.mode), mode);
+    }
+    await page.keyboard.press("b");
     assert.equal(await read(() => testGame.player.stance), 1);
     await page.keyboard.press("z");
     assert.equal(await read(() => testGame.player.stance), 2);
