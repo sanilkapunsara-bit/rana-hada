@@ -1,0 +1,70 @@
+{
+  "weapons": [
+    {
+      "title": "Type 56-1",
+      "capacity": 30,
+      "reserve": 150,
+      "delay": 0.108,
+      "damage": 36,
+      "range": 128,
+      "spread": 0.008,
+      "kick": 0.028,
+      "reload": 1.95
+    },
+    {
+      "title": "Type 56-2",
+      "capacity": 30,
+      "reserve": 150,
+      "delay": 0.094,
+      "damage": 32,
+      "range": 146,
+      "spread": 0.006,
+      "kick": 0.024,
+      "reload": 1.84
+    },
+    {
+      "title": "PKMG",
+      "capacity": 80,
+      "reserve": 240,
+      "delay": 0.082,
+      "damage": 42,
+      "range": 165,
+      "spread": 0.013,
+      "kick": 0.036,
+      "reload": 3.6
+    },
+    {
+      "title": "RPG",
+      "capacity": 1,
+      "reserve": 5,
+      "delay": 0.7,
+      "damage": 144,
+      "range": 9,
+      "spread": 0,
+      "kick": 0.105,
+      "reload": 2.7
+    },
+    {
+      "title": "Claymore Mine",
+      "capacity": 4,
+      "reserve": 0,
+      "delay": 0.8,
+      "damage": 140,
+      "range": 7,
+      "spread": 0,
+      "kick": 0,
+      "reload": 0
+    },
+    {
+      "title": "Hand Grenade",
+      "capacity": 6,
+      "reserve": 0,
+      "delay": 0.85,
+      "damage": 117,
+      "range": 8,
+      "spread": 0,
+      "kick": 0,
+      "reload": 0
+    }
+  ]
+}

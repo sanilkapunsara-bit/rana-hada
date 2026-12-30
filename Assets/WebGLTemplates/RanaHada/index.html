@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>රණ හඬ · Rana Hada | Unity</title>
+<link rel="stylesheet" href="../TemplateData/style.css">
+<link rel="icon" href="../TemplateData/crest.svg">
+<canvas id="view" tabindex="0"></canvas>
+<main>
+<header><img src="../TemplateData/crest.svg" alt=""><i></i><span class="mode" lang="si">තනි ක්‍රීඩක<small>Single Player</small></span></header>
+<section id="title">
+<div class="op" lang="en">Rana Hada</div>
+        <h1 lang="si">රණ හඬ</h1>
+<div class="location">Central Highlands <b>/</b> Sri Lanka</div>
+<div id="actions"><button class="primary" id="play"><span lang="si">ක්‍රීඩා කරන්න<small>Play Now</small></span></button></div>
+<div id="loading" hidden><div class="row"><span id="stage">Deploying</span><span id="percent">0%</span></div><progress max="100"></progress></div>
+</section>
+<footer><div class="player-bar" id="musicBar">
+  <button id="trackToggle" aria-label="Play menu music" title="Play menu music"><svg viewBox="0 0 24 24"><path id="trackIcon" fill="currentColor" stroke="none" d="M6 3 20 12 6 21Z"/></svg></button>
+  <div class="track"><div class="track-label"><span>Ayu Rakkanthu Awada</span><time id="clock">0:00</time></div>
+  <input type="range" id="seek" aria-label="Song position" value="0" min="0" max="100" step=".01"></div>
+  <audio loop id="theme" preload="metadata" src="../StreamingAssets/ayu_rakkanthu_awada.mp3"></audio>
+</div></footer>
+</main>
+<aside><button id="fullscreen" title="Fullscreen">⛶</button></aside>
+<div id="notice" hidden></div>
+<script type="module">
+import {menuMusic} from "../TemplateData/theme.js"
+const music=menuMusic({music:.5,muted:false},()=>{})
+const canvas=document.getElementById('view')
+const play=document.getElementById('play')
+const err=message=>{
+ const n=document.getElementById('notice')
+ n.textContent=String(message);n.hidden=false
+}
+document.getElementById('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+play.onclick=()=>{
+ if(!window.WebAssembly||!document.createElement('canvas').getContext('webgl2'))return err('Enable WebGL 2 and WebAssembly to play.')
+ music.stop()
+document.getElementById('actions').hidden=true
+ document.getElementById('loading').hidden=false
+ const loader=document.createElement('script')
+ loader.src='./Build/{{{ LOADER_FILENAME }}}'
+ loader.onerror=()=>err('Unable to load Unity. Check the Web build files.')
+ loader.onload=()=>createUnityInstance(canvas,{
+    dataUrl:'./Build/{{{ DATA_FILENAME }}}',
+    frameworkUrl:'./Build/{{{ FRAMEWORK_FILENAME }}}',
+    codeUrl:'./Build/{{{ CODE_FILENAME }}}',
+    streamingAssetsUrl:'./StreamingAssets',
+    productName:'Rana Hada',
+    companyName:'Rana Hada',
+    productVersion:'0.2.0'
+ },n=>{
+    document.querySelector('progress').value=n*100
+    document.getElementById('percent').textContent=Math.round(n*100)+'%'
+ }).then(()=>{
+    document.querySelector('main').hidden=true
+    canvas.focus()
+    canvas.onclick=()=>{if(!document.pointerLockElement)canvas.focus()}
+ }).catch(err)
+ document.body.append(loader)
+}
+</script>
+</html>
