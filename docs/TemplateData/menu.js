@@ -1,5 +1,5 @@
-import { inventory } from "./pack.js";
-import { menuMusic } from "./theme.js";
+import { inventory } from "./pack.js?v=4";
+import { menuMusic } from "./theme.js?v=4";
 const $ = (id) => document.getElementById(id),
   dialog = document.querySelector("dialog"),
   canvas = $("view"),
@@ -412,7 +412,11 @@ function key(e, code, down) {
   }
   e.preventDefault();
   if (down && (name === "inventory" || name === "pause")) return panel(name);
-  if (down && e.type === "mousedown" && !locked) {
+  if (
+    down &&
+    e.type === "mousedown" &&
+    document.pointerLockElement !== canvas
+  ) {
     lock();
     return;
   }
@@ -493,12 +497,12 @@ $("play").onclick = async () => {
       return r;
     };
     const [{ Game }, wasm, defs] = await Promise.all([
-      import("../Build/game.js?v=3"),
+      import("../Build/game.js?v=4"),
       read("./Build/island.wasm").then((r) => r.arrayBuffer()),
       read("./StreamingAssets/weapons.json").then((r) => r.json()),
     ]);
     await progress(32, "Preparing range");
-    game = new Game(
+    game = await Game.create(
       canvas,
       $("hud"),
       (await WebAssembly.instantiate(wasm)).instance.exports,

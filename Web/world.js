@@ -106,7 +106,7 @@ export const bases = [
   [96, 262],
   [-282, -293],
 ];
-const houses = bases.flatMap(([x, z], i) =>
+export const houses = bases.flatMap(([x, z], i) =>
   i
     ? [
         [x - 12, z - 9],

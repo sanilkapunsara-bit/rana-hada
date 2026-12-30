@@ -1,3 +1,4 @@
+import { skinOperator } from "./models.js";
 import { dress } from "./operator.js";
 import * as T from "three";
 import { surface } from "./materials.js";
@@ -40,7 +41,7 @@ export class Soldier {
     part(
       this.legs[1].thigh,
       0x35392a,
-      0.153,
+      0.122,
       -0.264,
       0.033,
       0.037,
@@ -48,8 +49,9 @@ export class Soldier {
       0.068,
     );
     for (const y of [-0.189, -0.304])
-      part(this.legs[1].thigh, 0x292b23, 0.155, y, 0.033, 0.047, 0.024, 0.081);
+      part(this.legs[1].thigh, 0x292b23, 0.124, y, 0.033, 0.047, 0.024, 0.081);
     this.weapon = 0;
+    skinOperator(this, enemy);
     dress(this, enemy);
     this.phase = 0;
   }
@@ -171,7 +173,7 @@ export class Soldier {
       anchor
         .set(
           0.174 * (1 - a),
-          -0.184 + (this.weapon === 1 ? 0.039 : 0.075) * a,
+          -0.184 + (this.weapon === 1 ? 0.026 : 0.07) * a,
           -0.064,
         )
         .applyQuaternion(this.view.quaternion)
@@ -203,6 +205,7 @@ export class Soldier {
       this.grip.rotation.set(-0.21 + f * 0.4, 0.25 * f, 0);
     }
     this.arms.forEach(({ arm, fore }, i) => {
+      fore.scale.y = 1;
       const w = i ? this.motion : -this.motion;
       if (!armed || (!i && (this.weapon === 5 || this.weapon === 6))) {
         arm.rotation.set(low ? 1.9 : -w * 0.78, 0, i ? 0.1 : -0.1);
@@ -213,18 +216,23 @@ export class Soldier {
       const down = new V(0, -1, 0);
       const target = new V(
         i ? 0.015 : -0.017,
-        this.weapon >= 4 && this.weapon <= 6 ? 0 : i ? -0.087 : -0.052,
-        i ? -0.027 : -0.135,
+        this.weapon >= 4 && this.weapon <= 6 ? 0 : i ? -0.066 : 0.021,
+        i ? 0.042 : -0.18,
       )
         .applyQuaternion(this.grip.quaternion)
         .add(this.grip.position)
         .sub(arm.position);
-      const length = T.MathUtils.clamp(target.length(), 0.072, 0.636);
+      const reach = target.length();
+      // The forward hand needs extra reach as the camera moves to eye level.
+      if (this.skin && !i)
+        fore.scale.y = T.MathUtils.clamp((reach - 0.267) / 0.35, 1, 1.39);
+      const lower = 0.35 * fore.scale.y;
+      const length = T.MathUtils.clamp(reach, 0.072, 0.286 + lower);
       const axis = target.normalize();
       const pole = new V(i ? 0.6 : -0.57, -1, 0.42);
       pole.addScaledVector(axis, -pole.dot(axis)).normalize();
       const along =
-        (length * length + 0.29 * 0.29 - 0.35 * 0.35) / (2 * length);
+        (length * length + 0.29 * 0.29 - lower * lower) / (2 * length);
       const elbow = pole
         .multiplyScalar(Math.sqrt(Math.max(0, 0.29 * 0.29 - along * along)))
         .addScaledVector(axis, along);

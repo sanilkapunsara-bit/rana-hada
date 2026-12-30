@@ -182,6 +182,7 @@ export class Player {
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
     this.rig.root.visible = this.firstPerson || this.distance > 0.58;
+    if (this.rig.skin) this.rig.skin.visible = !this.firstPerson;
     this.rig.view = this.firstPerson ? c : null;
     for (const part of [
       this.rig.rack,

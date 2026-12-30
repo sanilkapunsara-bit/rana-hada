@@ -124,13 +124,13 @@ export class Combat {
         g.position.set(
           j === 3 ? -0.238 : side * 0.078,
           0.065,
-          j === 3 ? 0.378 : 0.452,
+          j === 3 ? 0.376 : 0.422,
         );
         if (j === 3) g.position.y = 0.238;
       } else if (j === 2) {
         sheath.add(g);
         g.rotation.set(-1.55, 0, 0);
-        g.position.set(0.153, -0.089, 0.033);
+        g.position.set(0.122, -0.089, 0.033);
       }
     });
     this.p.rig.weapon = this.index;
@@ -385,7 +385,7 @@ export class Combat {
           .addScaledVector(up, i === 5 ? 5 : 0),
         life: i === 5 ? 2.6 : i === 3 || i === 7 ? 4 : 240,
       });
-      this.game.sound.play(i === 3 || i === 7 ? "heavy" : "reload");
+      this.game.sound.play(i === 3 || i === 7 ? "heavy" : "handle");
       return;
     }
     let { point, d: distance } = this.w.trace(start, line, d.range),
@@ -452,7 +452,6 @@ export class Combat {
       a[0] += n;
       a[1] -= n;
       this.reload = 0;
-      this.game.sound.play("reload");
     }
     if (
       this.game.keys.fire &&

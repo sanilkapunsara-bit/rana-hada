@@ -3,14 +3,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>රණ හඬ · Rana Hada | Single Player</title>
-  <link rel="icon" href="./TemplateData/crest.svg" />
-  <link rel="stylesheet" href="./TemplateData/style.css?v=3" />
+  <link rel="icon" href="./TemplateData/crest.svg?v=4" />
+  <link rel="stylesheet" href="./TemplateData/style.css?v=4" />
   <body>
     <canvas id="view" tabindex="-1"></canvas>
     <canvas id="hud"></canvas>
     <main id="menu">
       <header>
-        <img src="./TemplateData/crest.svg" alt="" /><i></i
+        <img src="./TemplateData/crest.svg?v=4" alt="Sri Lanka" /><i></i
         ><span class="mode" lang="si"
           >තනි ක්‍රීඩක<small>Single Player</small></span
         >
@@ -55,39 +55,19 @@
         </div>
       </section>
       <footer>
-        <div class="player-bar" id="musicBar">
-          <button
-            id="trackToggle"
-            aria-label="Play menu music"
-            title="Play menu music"
-          >
-            <svg viewBox="0 0 24 24">
-              <path
-                id="trackIcon"
-                fill="currentColor"
-                stroke="none"
-                d="M6 3 20 12 6 21Z"
-              />
-            </svg>
-          </button>
-          <div class="track">
-            <div class="track-label">
-              <span>Ayu Rakkanthu Awada</span><time id="clock">0:00</time>
-            </div>
-            <input
-              type="range"
-              id="seek"
-              aria-label="Song position"
-              value="0"
-              min="0"
-              max="100"
-              step=".01"
-            />
-          </div>
+        <div id="musicBar">
+          <input
+            id="musicVolume"
+            type="range"
+            aria-label="Menu music volume"
+            min="0"
+            max="1"
+            step=".01"
+          />
           <audio
             loop
             id="theme"
-            preload="metadata"
+            preload="auto"
             src="./StreamingAssets/ayu_rakkanthu_awada.mp3"
           ></audio>
         </div>
@@ -128,6 +108,6 @@
     </dialog>
     <div id="notice" role="alert" hidden></div>
     <noscript>Enable JavaScript to play Rana Hada.</noscript>
-    <script type="module" src="./TemplateData/menu.js?v=3"></script>
+    <script type="module" src="./TemplateData/menu.js?v=4"></script>
   </body>
 </html>

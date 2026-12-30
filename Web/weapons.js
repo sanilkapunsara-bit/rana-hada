@@ -1,3 +1,4 @@
+import { importedGun } from "./models.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 export const softBox = new RoundedBoxGeometry(1, 1, 1, 2, 0.11);
 const barrel = new T.CylinderGeometry(0.5, 0.5, 1, 16).rotateX(Math.PI / 2);
@@ -8,6 +9,27 @@ export function model(parent, i) {
   const g = joint(parent),
     metal = 0x262822,
     wood = i === 0 ? 0x70432b : i === 1 ? 0x63422b : 0x49503c;
+  const asset = importedGun(i);
+  if (asset) {
+    g.add(asset);
+    if (i === 1) {
+      const sight = new T.TorusGeometry(0.034, 0.006, 10, 32);
+      part(g, metal, 0, 0.154, -0.098, 1, 1, 1, sight);
+      part(g, metal, 0, 0.103, -0.098, 0.071, 0.037, 0.085, softBox);
+    }
+    if (i === 2) {
+      part(g, 0x474937, 0, -0.143, -0.16, 0.143, 0.123, 0.163, softBox);
+      part(g, metal, 0, 0.044, -0.816, 0.049, 0.049, 0.096, barrel);
+    }
+    const tip = joint(
+      g,
+      0,
+      i === 6 ? 0 : 0.043,
+      i === 6 ? -0.257 : i === 2 ? -0.864 : -0.57408,
+    );
+    tip.name = "muzzle";
+    return g;
+  }
   if (i === 7) {
     part(g, wood, 0, -0.02, 0.165, 0.073, 0.116, 0.297, softBox);
     part(g, metal, 0, -0.052, -0.005, 0.057, 0.19, 0.085, softBox);

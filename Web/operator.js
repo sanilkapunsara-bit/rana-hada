@@ -20,6 +20,7 @@ export function dress(soldier, enemy) {
     trim = 0x88836a;
   const cam = cloth[Number(enemy)];
   function section(parent, name, build) {
+    if (soldier.skin && name !== "fieldPack") return;
     const key = Number(enemy) + name;
     if (!cache.has(key)) {
       const batches = [[], []];
@@ -185,6 +186,8 @@ export function dress(soldier, enemy) {
       box(strap, 0.085 * s, 0.264, -0.229, 0.149, 0.052, 0.023);
       box(strap, 0.14 * s, 0.331, 0.157, 0.069, 0.399, 0.066, 0.021);
     }
+  });
+  section(soldier.chest, "fieldPack", (box, loft, line) => {
     // Compact field pack with gussets, double zips, compression straps and radio.
     box(strap, 0, 0.287, 0.2, 0.34, 0.403, 0.142, 0.046);
     box(null, 0, 0.288, 0.24, 0.337, 0.398, 0.171, 0.047);

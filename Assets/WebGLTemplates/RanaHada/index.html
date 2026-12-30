@@ -4,10 +4,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>රණ හඬ · Rana Hada | Unity</title>
 <link rel="stylesheet" href="../TemplateData/style.css">
-<link rel="icon" href="../TemplateData/crest.svg">
+<link rel="icon" href="../TemplateData/crest.svg?v=4">
 <canvas id="view" tabindex="0"></canvas>
 <main>
-<header><img src="../TemplateData/crest.svg" alt=""><i></i><span class="mode" lang="si">තනි ක්‍රීඩක<small>Single Player</small></span></header>
+<header><img src="../TemplateData/crest.svg?v=4" alt="Sri Lanka"><i></i><span class="mode" lang="si">තනි ක්‍රීඩක<small>Single Player</small></span></header>
 <section id="title">
 <div class="op" lang="en">Rana Hada</div>
         <h1 lang="si">රණ හඬ</h1>
@@ -15,11 +15,9 @@
 <div id="actions"><button class="primary" id="play"><span lang="si">ක්‍රීඩා කරන්න<small>Play Now</small></span></button></div>
 <div id="loading" hidden><div class="row"><span id="stage">Deploying</span><span id="percent">0%</span></div><progress max="100"></progress></div>
 </section>
-<footer><div class="player-bar" id="musicBar">
-  <button id="trackToggle" aria-label="Play menu music" title="Play menu music"><svg viewBox="0 0 24 24"><path id="trackIcon" fill="currentColor" stroke="none" d="M6 3 20 12 6 21Z"/></svg></button>
-  <div class="track"><div class="track-label"><span>Ayu Rakkanthu Awada</span><time id="clock">0:00</time></div>
-  <input type="range" id="seek" aria-label="Song position" value="0" min="0" max="100" step=".01"></div>
-  <audio loop id="theme" preload="metadata" src="../StreamingAssets/ayu_rakkanthu_awada.mp3"></audio>
+<footer><div id="musicBar">
+ <input id="musicVolume" type="range" aria-label="Menu music volume" min="0" max="1" step=".01"/>
+ <audio loop id="theme" preload="auto" src="../StreamingAssets/ayu_rakkanthu_awada.mp3"></audio>
 </div></footer>
 </main>
 <aside><button id="fullscreen" title="Fullscreen">⛶</button></aside>

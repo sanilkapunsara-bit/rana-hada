@@ -92,9 +92,10 @@ async function run(browser) {
         track[1] &&
         track[2].endsWith("ayu_rakkanthu_awada.mp3"),
     );
-    await page.click("#trackToggle");
+    assert.equal(await page.locator("#trackToggle,#seek").count(), 0);
+    await page.locator("#musicVolume").fill("0");
     assert(await page.evaluate(() => document.getElementById("theme").paused));
-    await page.click("#trackToggle");
+    await page.locator("#musicVolume").fill(".45");
     await page.waitForFunction(() => !document.getElementById("theme").paused);
     await page.click("#volume");
     await page.waitForFunction(() => document.getElementById("theme").paused);
@@ -133,6 +134,8 @@ async function run(browser) {
       ]),
     );
     assert.equal(await read(() => testGame.cfg.dist), 3.6);
+    assert(await read(() => testGame.player.rig.skin.isSkinnedMesh));
+    await page.waitForFunction(() => testGame.sound.clips.size === 4);
     assert.equal(await read(() => testGame.cfg.music), 0.37);
     assert(
       await read(
@@ -178,13 +181,28 @@ async function run(browser) {
     await until(() => testGame.combat.reload === 0);
     assert.equal(await read(() => testGame.combat.ammo[0][0]), 30);
     await page.keyboard.press("Tab");
+    await page.locator(".mapItem").click();
+    await until(() => testGame.mapOpen && !testGame.paused);
+    await page.keyboard.press("m");
+    await page.keyboard.press("Tab");
+    await page.selectOption(".filter", { label: "Rifles" });
+    assert.equal(await page.locator(".take:visible").count(), 1);
+    await page.selectOption(".filter", { label: "Launchers" });
+    assert.equal(await page.locator(".take:visible").count(), 2);
     await page.locator(".take").filter({ hasText: "RPG" }).click();
+    assert(
+      await page
+        .locator(".take")
+        .filter({ hasText: "Grenade launcher" })
+        .isDisabled(),
+    );
     await page.keyboard.press("Tab");
     await until(
       () =>
         document.pointerLockElement === document.querySelector("#view") &&
         !testGame.paused,
     );
+    assert.equal(await read(() => testGame.player.firstPerson), false);
     await page.keyboard.press("3");
     assert.equal(await read(() => testGame.combat.index), 6);
     await until(() => testGame.combat.cd <= 0);
@@ -237,7 +255,10 @@ async function run(browser) {
     assert.equal(await read(() => testGame.combat.index), 1);
     assert.equal(await read(() => testGame.combat.ammo[5][0]), 5);
     assert(assets.some((a) => a.endsWith("island.wasm")));
-    assert(!assets.some((a) => !a.startsWith(root)));
+    const outside = assets.filter((a) => !a.startsWith(root));
+    assert(
+      outside.every((a) => a.startsWith("blob:" + new URL(root).origin + "/")),
+    );
     assert.deepEqual(errors, []);
     console.log("PASS save reload and assets", new Set(assets).size);
   } catch (e) {
@@ -249,6 +270,10 @@ async function run(browser) {
             document.querySelector("#stage")?.textContent,
             document.querySelector("dialog")?.open,
             window.testGame?.clock,
+            !!document.pointerLockElement,
+            window.testGame?.keys.fire,
+            window.testGame?.combat.index,
+            window.testGame?.player.hp,
           ])
           .catch(() => []),
       );

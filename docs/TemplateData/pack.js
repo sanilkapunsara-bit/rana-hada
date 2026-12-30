@@ -1,4 +1,4 @@
-﻿export function inventory(game, box, redraw, resume, pretty) {
+export function inventory(game, box, redraw, resume, pretty) {
   const c = game.combat,
     si = game.cfg.lang === "si";
   function node(parent, tag, name, str) {
@@ -8,10 +8,16 @@
     parent.append(el);
     return el;
   }
-  const ground = node(box, "section", "locker"),
-    preview = node(box, "section", "operator"),
-    load = node(box, "section", "locker");
+  const ground = node(box, "section", "ground"),
+    load = node(box, "section", "loadout");
   node(ground, "h3", "", si ? "බිම ඇති දෑ" : "Ground");
+  const filter = node(ground, "select", "filter");
+  filter.setAttribute("aria-label", si ? "වර්ගය" : "Ground items");
+  const categories = si
+    ? ["සියල්ල", "රයිෆල්", "විදින", "වෙනත්"]
+    : ["All", "Rifles", "Launchers", "Other"];
+  for (const title of categories) node(filter, "option", "", title);
+  ground.append(game.portrait());
   const list = node(ground, "div", "groundList");
   const reasons = {
     "Slot occupied": "ඉඩ නැත",
@@ -19,11 +25,16 @@
     "Move closer": "ළඟට යන්න",
   };
   for (const t of c.nearby) {
-    const reason = c.canTake(t);
-    const take = node(list, "button", "take");
+    const reason = c.canTake(t),
+      take = node(list, "button", "take");
+    take.dataset.group = t.i < 3 ? 1 : t.i === 3 || t.i === 7 ? 2 : 3;
     take.append(game.portrait(t.g));
-    node(take, "b", "", c.defs[t.i].title);
-    node(take, "span", "", game.mass(t).toFixed(1) + " kg");
+    node(
+      take,
+      "span",
+      "",
+      c.defs[t.i].title + "   ·   " + game.mass(t).toFixed(1) + " kg",
+    );
     node(
       take,
       "small",
@@ -36,63 +47,125 @@
       redraw();
     };
   }
-  if (!list.children.length)
-    node(list, "p", "", si ? "අසල භාණ්ඩ නැත" : "No items nearby");
-  node(
-    ground,
-    "p",
-    "hint",
-    si
-      ? "ඉඩ ලබාගැනීමට ආයුධයක් බිම තබන්න."
-      : "Drop a weapon to free its slot. Move within 2 m to pick up an item.",
-  );
-  node(preview, "h3", "", si ? "සෙබළා" : "Operator");
-  preview.append(game.portrait());
-  const loadbar = node(preview, "div", "burden");
-  node(loadbar, "b", "", si ? "බර" : "Carried weight");
-  node(loadbar, "span", "", c.weight.toFixed(1) + " / " + c.maxWeight + " kg");
-  const progress = node(loadbar, "progress", "");
-  progress.max = c.maxWeight;
-  progress.value = c.weight;
-  node(load, "h3", "", si ? "රැගෙන යන දෑ" : "Equipment");
+  const hint = node(ground, "div", "groundHint");
+  filter.onchange = () => {
+    for (const row of list.children)
+      row.hidden =
+        filter.selectedIndex !== 0 &&
+        Number(row.dataset.group) !== filter.selectedIndex;
+    hint.textContent = list.querySelector(".take:not([hidden])")
+      ? si
+        ? "ඉඩ ලබාගැනීමට ආයුධයක් බිම තබන්න"
+        : "Drop a weapon to free its slot"
+      : si
+        ? "අසල භාණ්ඩ නැත"
+        : "No items nearby";
+  };
+  filter.onchange();
+  const gear = node(load, "div", "gear");
+  for (const [key, title] of Object.entries({
+    uniform: "Uniform",
+    vest: "Vest",
+    pack: "Carrier",
+    helmet: "Helmet",
+    optics: "Optics",
+    night: "Night vision",
+    empty: "",
+  })) {
+    const cell = node(gear, "div", "gearCell " + key);
+    cell.title = title;
+    if (["uniform", "vest", "pack", "helmet"].includes(key))
+      cell.append(game.portrait(key));
+  }
+  const supplies = node(load, "div", "supplies"),
+    weapons = node(load, "div", "weapons");
   const names = si
-    ? ["ප්‍රධාන", "අමතර", "පිහිය", "රොකට් විදිනය", "බිම් බෝම්බ", "අත් බෝම්බ"]
+    ? ["ප්‍රධාන", "අමතර", "පිහිය", "විදිනය", "බිම් බෝම්බ", "අත් බෝම්බ"]
     : ["Primary", "Secondary", "Knife", "Launcher", "Mine", "Grenades"];
-  for (const [j, item] of c.slots.entries()) {
-    const row = node(load, "div", "slot" + (j === c.slot ? " equipped" : ""));
+  function slot(parent, j, style) {
+    const item = c.slots[j],
+      row = node(
+        parent,
+        "div",
+        "slot " + style + (j === c.slot ? " equipped" : ""),
+      );
     const use = node(row, "button", "equip");
-    const label = node(use, "div", "");
-    node(
-      label,
-      "small",
-      "",
-      pretty(game.cfg.keys["slot" + (j + 1)]) + "  /  " + names[j],
-    );
-    node(label, "b", "", item ? c.defs[item.i].title : si ? "හිස්" : "Empty");
+    const key = pretty(game.cfg.keys["slot" + (j + 1)]);
+    const title = item ? c.defs[item.i].title : names[j];
+    use.title = key + "   " + names[j] + "   " + title;
     use.disabled = !item;
+    node(use, "span", "itemName", title);
+    if (item) {
+      use.append(game.portrait(item.gun));
+      use.title += "   ·   " + game.mass(item).toFixed(1) + " kg";
+      if (j !== 2)
+        node(
+          use,
+          "span",
+          "quantity",
+          j > 3 ? item.ammo[0] : item.ammo.join(" / "),
+        );
+      use.onclick = () => {
+        c.select(j);
+        resume();
+      };
+      const drop = node(row, "button", "discard", "↓");
+      drop.title = (si ? "තබන්න" : "Drop") + " " + title;
+      drop.setAttribute("aria-label", drop.title);
+      drop.onclick = () => {
+        c.drop(j);
+        redraw();
+      };
+    }
+    if (style === "weapon") {
+      const strip = node(row, "div", "fittings");
+      for (const kind of ["muzzle", "light", "sight", "rail", "magazine"]) {
+        const cell = node(strip, "div", kind);
+        if (!item || j === 3) continue;
+        if (kind === "magazine") {
+          cell.style.setProperty(
+            "--fill",
+            (item.ammo[0] / c.defs[item.i].capacity) * 100 + "%",
+          );
+          cell.title = item.ammo[0] + " / " + c.defs[item.i].capacity;
+          node(cell, "i", "mag");
+        } else if (kind === "sight" && item.i === 1) node(cell, "i", "scope");
+        else if (kind === "muzzle") node(cell, "i", "tube");
+      }
+    }
+  }
+  for (const j of [0, 3, 1]) slot(weapons, j, "weapon");
+  for (const j of [4, 5]) slot(supplies, j, "utility");
+  for (const j of [0, 1, 3]) {
+    const item = c.slots[j];
     if (!item) continue;
-    use.append(game.portrait(item.gun));
+    const row = node(supplies, "div", "reserve");
+    node(row, "i", "mag");
     node(
-      use,
+      row,
       "span",
       "",
-      (item.i === 6 ? "" : item.ammo.join(" / ") + "\n") +
-        game.mass(item).toFixed(1) +
-        " kg",
+      c.defs[item.i].title + "   ·   " + (si ? "අමතර පතොරම්" : "Reserve rounds"),
     );
-    use.onclick = () => {
-      c.select(j);
-      resume();
-    };
-    const drop = node(row, "button", "discard", si ? "තබන්න" : "Drop");
-    drop.setAttribute(
-      "aria-label",
-      drop.textContent + " " + c.defs[item.i].title,
-    );
-    drop.onclick = () => {
-      c.drop(j);
-      redraw();
-    };
+    node(row, "span", "", item.ammo[1]);
   }
+  const kit = node(load, "div", "kit");
+  const chart = node(kit, "button", "mapItem");
+  chart.title = si ? "උපාය සිතියම" : "Tactical map";
+  chart.setAttribute("aria-label", chart.title);
+  chart.onclick = () => {
+    resume();
+    if (!game.mapOpen) game.action("map", true);
+  };
+  node(chart, "span", "miniChart");
+  node(kit, "div", "radio");
+  node(kit, "div", "compass");
+  slot(kit, 2, "blade");
+  const bar = node(load, "div", "burden");
+  const progress = node(bar, "progress", "");
+  progress.max = c.maxWeight;
+  progress.value = c.weight;
+  node(bar, "span", "", c.weight.toFixed(1) + " / " + c.maxWeight + " kg");
+  game.inventoryView();
   game.save();
 }

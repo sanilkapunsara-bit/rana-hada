@@ -1,3 +1,4 @@
+import { loadModels } from "./models.js";
 import { portrait } from "./preview.js";
 import { itemWeight } from "./inventory.js";
 import * as T from "three";
@@ -9,15 +10,25 @@ import { draw } from "./hud.js";
 import { V } from "./rig.js";
 import { Lighting } from "./lighting.js";
 export class Game {
-  constructor(canvas, hud, sim, cfg, audio, save, defs, write) {
-    this.cfg = cfg;
-    this.write = write;
-    this.sound = new Sound(audio);
-    this.renderer = new T.WebGLRenderer({
+  static async create(canvas, ...args) {
+    const renderer = new T.WebGLRenderer({
       canvas,
       antialias: false,
       powerPreference: "high-performance",
     });
+    try {
+      await loadModels(renderer);
+      return new Game(renderer, ...args);
+    } catch (error) {
+      renderer.dispose();
+      throw error;
+    }
+  }
+  constructor(renderer, hud, sim, cfg, audio, save, defs, write) {
+    this.cfg = cfg;
+    this.write = write;
+    this.sound = new Sound(audio);
+    this.renderer = renderer;
     this.lighting = new Lighting(this.renderer);
     this.hud = hud.getContext("2d");
     this.camera = new T.PerspectiveCamera(61, 1, 0.045, 1000);
@@ -55,6 +66,30 @@ export class Game {
         ? "Tab · බඩු මල්ල    M · සිතියම    V · දසුන"
         : "Tab · Inventory    M · Map    V · View",
     );
+  }
+  inventoryView() {
+    const p = this.player,
+      rig = p.rig;
+    const wasFirstPerson = p.firstPerson;
+    // Draw one frame from eye level. The inventory never changes the
+    // saved perspective or advances the simulation.
+    const { position, quaternion } = rig.grip;
+    const grip = position.clone(),
+      rotation = quaternion.clone();
+    try {
+      p.firstPerson = true;
+      p.follow(0);
+      if ([0, 1, 2, 3, 7].includes(this.combat.index)) {
+        rig.align(p.camera.position.clone().addScaledVector(p.forward, 100));
+      }
+      this.lighting.render(this.world, this.camera, this.cfg, this.time);
+    } finally {
+      p.firstPerson = wasFirstPerson;
+      p.follow(0);
+      position.copy(grip);
+      quaternion.copy(rotation);
+      rig.solveArms(this.combat.index >= 0, p.stance === 2);
+    }
   }
   portrait(item) {
     return portrait(this, item);

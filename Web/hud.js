@@ -57,60 +57,47 @@ export function draw(game) {
     g.addColorStop(1, "rgba(195,32,12," + game.damage + ")");
     rect(0, 0, W, H, g);
   }
-  const dir = (p.yaw * 180) / Math.PI;
   c.shadowColor = "#000";
-  c.shadowBlur = 4;
-  for (let n = Math.round(dir / 5) - 10; n <= Math.round(dir / 5) + 10; n++) {
-    let a = ((n % 72) + 72) % 72,
-      x = W / 2 + (n * 5 - dir) * 4;
-    rect(x, 18, 1, n % 3 ? 4 : 8, white);
-    if (a % 3 === 0)
-      text(
-        ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][a / 9] || a * 5,
-        x,
-        43,
-        13,
-        white,
-        "center",
-      );
-  }
-  text("▲", W / 2, 57, 13, amber, "center");
+  c.shadowBlur = 3;
   if (cfg.fps) text(game.fps + " FPS", W - 28, 32, 13, white, "right");
-  const r = 49;
+  const r = 55;
   c.save();
-  c.translate(W / 2, H - r - 15);
-  dot(0, 0, r + 1, b.detected ? amber : "#e0e7de98");
-  dot(0, 0, r, "#182721a3");
+  c.translate(W / 2, H - r - 10);
+  dot(0, 0, r + 1.5, b.detected ? "#ffda32" : "#17171883");
+  dot(0, 0, r, b.detected ? "#dab54b90" : "#c7bfb578");
   c.clip();
   c.shadowBlur = 0;
-  c.strokeStyle = "#ffffff54";
+  c.strokeStyle = "#211d1fab";
   c.lineWidth = 0.8;
-  for (let n of [0.33, 0.67, 0.98]) {
+  for (let n of [0.3, 0.63, 0.99]) {
     c.beginPath();
     c.arc(0, 0, n * r, 0, Math.PI * 2);
     c.stroke();
   }
-  rect(-r, 0, r * 2, 0.85, "#ffffff52");
-  rect(0, -r, 0.85, r * 2, "#ffffff52");
+  rect(-r, 0, r * 2, 0.85, "#211d1fa3");
+  rect(0, -r, 0.85, r * 2, "#211d1fa3");
   for (const ally of b.friends) {
     const dx = (ally.p.x - p.p.x) * 4.5,
       dz = (ally.p.z - p.p.z) * 4.5;
-    dot(dx, dz, 4.4, "#0b2533");
-    dot(dx, dz, 3.3, "#5fcbff");
+    dot(dx, dz, 4.9, "#143957");
+    dot(dx, dz, 3.8, "#1683d0");
   }
-  text("N", 0, -35, 10, white, "center");
+  text("N", 0, -42, 10, white, "center");
   c.rotate(p.yaw);
-  c.fillStyle = b.detected ? amber : white;
+  c.fillStyle = b.detected ? amber : "#49c9ff";
   c.beginPath();
   c.moveTo(0, -8);
   c.lineTo(5, 6);
   c.lineTo(0, 3);
   c.lineTo(-5, 6);
   c.closePath();
+  c.lineWidth = 2.3;
+  c.strokeStyle = "#0b4260";
+  c.stroke();
   c.fill();
   c.restore();
   if (b.detected)
-    text(si ? "හඳුනාගෙන ඇත" : "DETECTED", W / 2, H - 123, 12, amber, "center");
+    text(si ? "හඳුනාගෙන ඇත" : "DETECTED", W / 2, H - 129, 12, amber, "center");
   text(
     zoneName(region(p.p).name, si).toUpperCase(),
     23,
@@ -120,6 +107,7 @@ export function draw(game) {
     "left",
     "Barlow",
   );
+  rect(17, H - 60, 139, 48, "#10151866");
   text("+", 24, H - 39, 18, green);
   text(Math.ceil(p.hp), 43, H - 39, 17);
   rect(24, H - 30, 124, 5, "#0a1410aa");
@@ -128,28 +116,41 @@ export function draw(game) {
   const i = b.index,
     a = b.equipped?.ammo,
     right = W - 23;
-  const stance = (
-    si ? ["සිටගෙන", "නැමී", "බිම වැතිරී"] : ["STAND", "CROUCH", "PRONE"]
-  )[p.stance];
-  text(
-    stance + "   /   " + (p.firstPerson ? "1P" : "3P"),
-    right,
-    H - 86,
-    10,
-    white,
-    "right",
+  // Silhouettes stay readable over both sky and foliage.
+  c.save();
+  c.translate(right - 13, H - 72);
+  if (p.stance === 2) c.rotate(-Math.PI / 2);
+  if (p.stance === 1) c.translate(0, 4);
+  c.fillStyle = "#ecebe1ce";
+  const pose = new Path2D(
+    "M-5 -8Q-5 -15 2 -13L4 -9L3 -5L6 -4L7 5L1 6L-3 3L-9 0L-8 -3L-3 -4L-3 -7Z",
   );
+  c.fill(pose);
+  rect(-14, -5, 17, 2, c.fillStyle);
+  c.strokeStyle = c.fillStyle;
+  c.lineWidth = 3.6;
+  c.lineCap = "round";
+  c.stroke(
+    new Path2D(
+      [
+        "M1 5L-3 10L-4 15M4 5L7 15",
+        "M2 4L-6 5L-5 11M3 4L6 11L12 11",
+        "M1 4L0 16M4 3L6 16",
+      ][p.stance],
+    ),
+  );
+  c.restore();
+  const ink = "#f4f3e6df";
   text(
-    i < 0 ? (si ? "නිරායුධ" : "UNARMED") : b.defs[i].title.toUpperCase(),
+    i < 0 ? (si ? "නිරායුධ" : "Unarmed") : b.defs[i].title,
     right,
-    H - 66,
-    16,
-    white,
+    H - 43,
+    13,
+    ink,
     "right",
     "Barlow",
   );
   if (a && i !== 6) {
-    text(a[0] + " / " + a[1], right, H - 38, 23, white, "right", "Barlow");
     const mode =
       b.reload > 0
         ? si
@@ -165,13 +166,24 @@ export function draw(game) {
               ? "THROW"
               : "SINGLE";
     text(
-      mode + "   G ×" + (b.slots[5]?.ammo[0] ?? 0),
+      mode + "   " + a[0] + " / " + a[1],
       right,
-      H - 20,
+      H - 28,
       11,
-      amber,
+      b.reload > 0 ? amber : ink,
       "right",
+      "Barlow",
     );
+    const segments = Math.min(20, b.defs[i].capacity),
+      step = 72 / segments;
+    for (let j = 0; j < segments; j++)
+      rect(
+        right - 72 + j * step,
+        H - 22,
+        step - 0.8,
+        4,
+        j * b.defs[i].capacity < a[0] * segments ? "#f5e7bcde" : "#151515aa",
+      );
   }
   c.save();
   c.translate(W / 2, H / 2);

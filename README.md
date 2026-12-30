@@ -23,12 +23,12 @@ Open [the local game](http://127.0.0.1:8062/) and click **Play Now**. If the mou
 
 **රණ හඬ** is the Sinhala title. Select Sinhala or English in the upper right of the start screen. The game remembers this choice. **ක්‍රීඩා කරන්න** starts the game and **සැකසුම්** opens Settings. Existing browser saves and remaps keep their original storage keys.
 
-The original supplied recording in `docs/StreamingAssets/ayu_rakkanthu_awada.mp3` loops while the menu is open. If autoplay is blocked, click the lower-left music button or open Settings. Click the timeline to seek. Adjust Menu music independently of gameplay audio, or mute everything with the speaker button. The track pauses when the tab is hidden and stops when loading starts. The Unity Web template shares the title and MP3 player with the browser menu.
+The original supplied recording in `docs/StreamingAssets/ayu_rakkanthu_awada.mp3` loops while the menu is open. If autoplay is blocked, click the menu or press a key. The lower-left volume slider pauses music at zero and resumes it above zero. Adjust Menu music independently of gameplay audio, or mute everything with the speaker button. The track pauses when the tab is hidden and stops when loading starts. The Unity Web template shares the title and MP3 player with the browser menu.
 
 The following graphics features apply to the standalone browser build.
 
 - **Procedural instancing** draws seeded grass tufts in nine nearby terrain chunks. Each chunk releases its own instance buffers when streamed out and reuses a single base geometry.
-- **Woodland camouflage** covers the uniform, field pack and helmet. The procedural rig uses shaped clothing, two-arm inverse kinematics, and a headset, radio and load-bearing gear.
+- **Woodland camouflage** covers the uniform and field pack. The imported soldier uses a custom skeleton, two-arm inverse kinematics and a separate first-person sleeve mesh.
 - **Terrain** combines scanned soil colour, normal and roughness maps with grass, gravel, and road blends. Buildings use tiled roofs, timber and plaster. Cutout leaves and curved palm fronds move in the wind against a layered mountain skyline.
 - **Planar reflections** use a mirrored camera and a clipped reflection target near the river and lake. Quality scales the target from 256 to 1024 pixels per side. Devices without floating-point color buffers fall back to tinted water.
 - **Emissive bloom** filters bright light from tower beacons, sunlight, muzzle flashes and explosions.
@@ -61,7 +61,9 @@ The following graphics features apply to the standalone browser build.
 
 ### Inventory and loot
 
-Press **Tab** to see nearby items, a preview of your operator and a list of equipment. Click a weapon to equip it, or **Drop** to free its slot. Pick up a fallen guard’s weapon by standing nearby and using **F** or the Ground panel. Your gear and ammunition must fit within 32 kg. Resupply boxes refill only the items you carry, up to this limit.
+[Inventory preview](Screenshots/inventory.jpg) · [Tactical map](Screenshots/map.jpg)
+
+Press **Tab** to see nearby items, a preview of your operator and a list of equipment. Click a weapon to equip it, or click its **↓** button to drop it. Filter the Ground list by type. The small map tile opens the tactical map. Pick up a fallen guard’s weapon by standing nearby and using **F** or the Ground panel. Your gear and ammunition must fit within 32 kg. Resupply boxes refill only the items you carry, up to this limit.
 
 Each of the two rifle slots accepts a Type 56-1, Type 56-2 or PKMG. Both slots can hold the same model, and each weapon keeps its own ammunition. The launcher slot holds one RPG or one grenade launcher. Both launchers and a PKMG are on the ground at the start of the range. Back-mounted weapons hide during shoulder zoom to keep the camera clear.
 
@@ -83,7 +85,7 @@ git worktree remove ../rana-hada-release
 
 ## Browser art credits
 
-The uniforms, pack, helmet, animation poses, palm fronds and structures are generated in the browser. The four-colour pattern was drawn procedurally from the supplied woodland reference. The game uses the ash branch texture from [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, with the [MIT notice](docs/Textures/ez-tree-LICENSE.txt).
+See the [credits for the soldier, rifle, knife, sound effects, Sri Lankan flag and loading libraries](docs/Models/CREDITS.md). The pack, animation poses, palm fronds and structures are generated in the browser. The four-colour pattern was drawn procedurally from the supplied woodland reference. The game uses the ash branch texture from [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, with the [MIT notice](docs/Textures/ez-tree-LICENSE.txt).
 
 The following [Poly Haven](https://polyhaven.com/license) assets are bundled as resized WebP files under CC0.
 
@@ -99,7 +101,7 @@ The following [Poly Haven](https://polyhaven.com/license) assets are bundled as 
 - `Web/world.js` streams 64 m chunks across a 1 km square. Low, Medium and High keep 25, 49 and 81 chunks respectively. Nine near chunks use detailed grass and palms. Geometry is batched and disposed on eviction. Conservative wall occlusion checks complement frustum culling. Terrain and wind use shaders. Lighting changes with the day cycle, so shadows are dynamic on Medium and High. Low reduces resolution and omits shadow maps.
 - `Web/combat.js`, `ai.js`, `audio.js` and `game.js` handle sight and muzzle traces, projectile movement, mines, local grid pathfinding, Web Audio effects and a reusable pool for tracers and impact flashes.
 - `docs/StreamingAssets/weapons.json` contains fictional gameplay values. The six base weapon definitions are shared with Unity. The browser version adds a knife, grenade launcher and slot limits in `Web/inventory.js`. Data changes load on refresh. Use a fresh save after changing capacities.
-- `docs/TemplateData/` holds the menu, song player, local fonts, crest and artwork. `Web/hud.js` draws the in-game HUD. `docs/Build/` contains the bundled JS and real WebAssembly binary. The header image `docs/TemplateData/valley.png` was created with the built-in imagegen tool using [this prompt](Web/art-direction.txt). Three.js and font licenses ship beside the assets. The supplied recording is included unchanged. Verify your permission to distribute the song before public hosting.
+- `docs/TemplateData/` holds the menu, music controls, local fonts, flag and artwork. `Web/hud.js` draws the in-game HUD. `docs/Build/` contains the bundled JS and real WebAssembly binary. The header image `docs/TemplateData/valley.png` was created with the built-in imagegen tool using [this prompt](Web/art-direction.txt). Three.js and font licenses ship beside the assets. The supplied recording is included unchanged. Verify your permission to distribute the song before public hosting.
 
 To rebuild the standalone version use Node 24 and npm in the root. Only developers need these tools.
 
@@ -135,4 +137,4 @@ With the server running on port 8062, `node Tests/visuals.cjs` checks PBR maps, 
 - Simulation checks cover overhead clearance, jumping, free look, speed differences, camera versus muzzle obstruction, AI sight and pursuit, damage, explosive timing, respawning, and chunk eviction across seven regions.
 - A five-second rotating range sample in headless Chrome on the RTX 4050 Laptop GPU averaged 144 animation frames per second at 1920 × 1080 on Medium and High. A second High sweep at the lake with reflections active also averaged 144 FPS. The test requests a high-performance GPU and reports the actual renderer. This short run cannot predict sustained gameplay or long-session thermal behavior.
 - C# runtime and editor scripts were compiled with Roslyn against Unity 2021 API reference assemblies. Verify Unity 6 import, animations, runtime navigation, Web and Windows builds in an activated editor.
-- Characters and environments use procedural geometry with simplified anatomy and animation. Aiming uses shoulder zoom or a first-person view. Enemies use simplified perception and combat. Rivers and the lake are shallow, with no swimming system. The browser uses grid navigation and dynamic lighting. There are no baked lightmaps, multi-mission campaign or multiplayer. Listen for footsteps, shots and ambient wind on actual speakers, try alt-tabbing during play and check sustained FPS on the target device before release.
+- The soldier mesh is automatically weighted to the game skeleton. Extreme poses can still show joint distortion. Rifle variants share one carbine mesh. The launchers, mines, grenades and buildings use procedural geometry. Aiming uses shoulder zoom or a first-person view. Enemies use simplified perception and combat. Rivers and the lake are shallow, with no swimming system. The browser uses grid navigation and dynamic lighting. There are no baked lightmaps, multi-mission campaign or multiplayer. Listen for footsteps, shots and ambient wind on actual speakers, try alt-tabbing during play and check sustained FPS on the target device before release.

@@ -1,4 +1,4 @@
-import { bases, zones } from "./world.js";
+import { bases, zones, houses } from "./world.js";
 export const namesSI = [
   "කඳුර පුහුණු බිම",
   "එකෝ මුරපොළ",
@@ -33,18 +33,41 @@ function terrain(sim) {
       Math.cos(z * 0.071 + x * 0.037) +
       0.53 * Math.sin(x * 0.21 + Math.cos(z * 0.159) * 3) +
       0.52 * Math.cos(z * 0.23 + x * 0.32);
-    const shade =
-      (rand() - 0.5) * 22 + slope * 86 - (contour ? 29 : 0) - trees * 8;
     const wet = sim.water(x, z) < 0;
-    const field = trees < -0.56 || Math.abs(x) < 18 || Math.abs(z - 14) < 9;
-    const rgb = wet ? [65, 122, 139] : field ? [176, 166, 110] : [125, 146, 94];
+    // Stagger agricultural plots in the lowlands, keeping the simulation's
+    // elevation contours and shorelines visible across parcel boundaries.
+    const u = x + z * 0.135 + Math.sin(z * 0.039) * 1.5 + 640;
+    const v = z - x * 0.11 + Math.sin(x * 0.018) * 4 + 640;
+    const band = Math.floor(v / 31);
+    const width = 23 + (band % 4) * 8;
+    const fieldX = u + ((band * 17) % 37);
+    const parcel =
+      (Math.imul(Math.floor(fieldX / width) + band * 97, 2654435761) >>> 0) /
+      4294967296;
+    const field =
+      trees < 0.87 && Math.abs(slope) < 0.5 + parcel * 0.26 + trees * 0.17;
+    const edge = field && (fieldX % width < 1.2 || v % 31 < 1.2);
+    let shade =
+      (rand() - 0.5) * (wet ? 13 : field ? 35 : 58) +
+      Math.tanh(slope * 2) * 24 -
+      (contour ? 26 : 0) -
+      trees * 6;
+    if (!wet && edge) shade -= 32;
+    if (field && !wet) shade += Math.sin(u * 1.74) * 4 + parcel * 30;
+    const rgb = wet
+      ? [47, 97, 114]
+      : !field
+        ? [88, 119, 73]
+        : parcel > 0.52
+          ? [166, 148, 84]
+          : [137, 147, 83];
     for (let k = 0; k < 3; k++) img.data[4 * j + k] = rgb[k] + shade;
     img.data[4 * j + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
   ctx.translate(500, 500);
-  for (const w of [8, 4]) {
-    ctx.strokeStyle = w === 8 ? "#5b5138" : "#f8d38a";
+  for (const w of [7, 4]) {
+    ctx.strokeStyle = w === 7 ? "#504a31" : "#efd372";
     ctx.lineWidth = w;
     ctx.beginPath();
     ctx.moveTo(11, -500);
@@ -53,19 +76,18 @@ function terrain(sim) {
     ctx.lineTo(500, 14);
     ctx.stroke();
   }
-  for (const [x, z] of bases) {
-    ctx.fillStyle = "#cabb8d";
-    ctx.fillRect(x - 19, z - 18, 38, 33);
-    ctx.fillStyle = "#514b3e";
-    for (const [dx, dz] of [
-      [-12, -9],
-      [11, -9],
-      [13, 10],
-    ])
-      ctx.fillRect(x + dx - 5, z + dz - 4, 10, 8);
+  for (const [x, z] of houses) {
+    ctx.fillStyle = "#beae77";
+    ctx.fillRect(x - 7, z - 6, 14, 12);
+    ctx.fillStyle = "#423b30";
+    ctx.fillRect(x - 5, z - 4, 10, 8);
+    ctx.fillStyle = "#9a6341";
+    ctx.fillRect(x - 4, z - 3, 8, 3);
+    ctx.fillStyle = "#cf9f67";
+    ctx.fillRect(x - 4, z, 8, 3);
   }
   for (let i = -500; i <= 500; i += 100) {
-    ctx.fillStyle = "#1e342b88";
+    ctx.fillStyle = "#152316a8";
     ctx.fillRect(i, -500, 1.4, 1000);
     ctx.fillRect(-500, i, 1000, 1.4);
   }

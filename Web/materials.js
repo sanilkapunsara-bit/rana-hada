@@ -104,12 +104,12 @@ function woodland() {
         b = 1 + v + dy;
       const rgb =
         field(b + 0.5, a) > 0.635
-          ? [37, 36, 37]
+          ? [61, 61, 42]
           : field(a + 0.2, b + 0.2) > 0.684
-            ? [194, 174, 132]
+            ? [192, 176, 135]
             : field(a, b) > 0.51
-              ? [107, 76, 58]
-              : [86, 102, 63];
+              ? [135, 116, 82]
+              : [111, 119, 79];
       const weave =
         0.91 +
         0.14 * noise(u, v, n) +
@@ -127,7 +127,7 @@ function woodland() {
   t.needsUpdate = true;
   return t;
 }
-const pattern = woodland();
+export const pattern = woodland();
 export function uniform(enemy) {
   return new T.MeshStandardMaterial({
     ...fiber,
@@ -159,7 +159,7 @@ soil.onBeforeCompile = (s) => {
     "varying vec3 wp;uniform sampler2D scrub;\n" +
     s.fragmentShader.replace(
       "#include <map_fragment>",
-      ` 
+      `
  vec2 st=wp.xz;
  vec3 raw=texture2D(map,vMapUv).rgb;
  vec3 broad=texture2D(map,mat2(.71,.7,-.7,.71)*st*.095).rgb;
