@@ -1,3 +1,4 @@
+import { treatment } from "./motion.js";
 import { Front } from "./front.js";
 import * as T from "three";
 import { joint, part, V } from "./rig.js";
@@ -35,9 +36,9 @@ export class Combat {
       [0.68, -13, "static"],
       [-4, -19, "static"],
       [4, -24, "slider"],
-      [3, -44],
-      [-6, -51],
-      [24, -36],
+      [3, -67],
+      [-6, -70],
+      [24, -66],
     ])
       this.actors.push(new Actor(this.w, ...data));
     for (const [x, z] of bases.slice(1))
@@ -122,11 +123,61 @@ export class Combat {
     this.game.sound.play("handle");
   }
   useMed(j) {
-    if (!this.meds[j] || this.p.hp <= 0 || this.p.hp >= 100) return false;
-    this.meds[j]--;
-    this.p.hp = Math.min(100, this.p.hp + this.defs[16 + j].heal);
-    this.game.save();
+    if (
+      this.p.busy ||
+      !this.p.grounded ||
+      !this.meds[j] ||
+      this.p.hp <= 0 ||
+      this.p.hp >= 100 ||
+      this.throwing ||
+      this.reload
+    )
+      return false;
+    this.p.healing = { j, time: 0, duration: [2.4, 3.2, 4.4, 1.8][j] };
+    this.burst = 0;
+    this.game.keys.fire = this.game.keys.aim = false;
+    this.game.binoculars = false;
+    this.game.sound.play("handle");
     return true;
+  }
+  equipmentState(dt) {
+    const p = this.p,
+      r = p.rig,
+      h = p.healing;
+    if (p.hp <= 0 || p.swimming || p.vault) p.healing = null;
+    if (p.busy) {
+      if (!this.stowed) {
+        this.resetPose();
+        this.reload = 0;
+        this.burst = 0;
+        this.stowed = true;
+      }
+      r.grip.visible = false;
+      r.rack.visible = false;
+      r.sheath.visible = false;
+      this.game.keys.fire = this.game.keys.aim = false;
+      this.game.binoculars = false;
+      p.aim = 0;
+      if (p.healing) {
+        h.time += dt;
+        treatment(r, h.j, h.time / h.duration);
+        if (h.time >= h.duration) {
+          this.meds[h.j]--;
+          p.hp = Math.min(100, p.hp + this.defs[16 + h.j].heal);
+          p.healing = null;
+          r.aid.visible = false;
+          this.game.radio?.call("ready");
+          this.game.save();
+        }
+      }
+    }
+    if (!p.busy && this.stowed) {
+      this.stowed = false;
+      r.grip.visible = p.hp > 0;
+      r.sheath.visible = true;
+      r.rack.visible = !p.firstPerson;
+      r.drawTime = 0.8;
+    }
   }
   resetPose() {
     if (this.magPart) {
@@ -139,6 +190,7 @@ export class Combat {
     }
   }
   select(slot) {
+    if (this.p.busy || this.p.hp <= 0) return;
     if (slot !== -1 && !this.slots[slot]) return this.game.say("Empty slot");
     this.resetPose();
     this.burst = 0;
@@ -186,6 +238,7 @@ export class Combat {
     this.drops.push({ i, ammo: [...ammo], g });
   }
   drop(slot = this.slot) {
+    if (this.p.busy || this.p.hp <= 0) return;
     const item = this.slots[slot];
     if (!item) return;
     const pt = this.p.p.clone();
@@ -267,6 +320,7 @@ export class Combat {
     }
   }
   load() {
+    if (this.p.busy || this.p.hp <= 0) return;
     const d = this.defs[this.index],
       a = this.ammo[this.index];
     if (d && a[0] < d.capacity && a[1] > 0 && !this.reload) {
@@ -280,6 +334,7 @@ export class Combat {
         gun.getObjectByName("magazine");
       if (this.magPart) this.magRest = this.magPart.position.clone();
       this.game.sound.play("reload");
+      this.game.radio?.call("loading", 4);
     }
   }
   strike(actor, damage) {
@@ -324,7 +379,7 @@ export class Combat {
     }
   }
   shoot(i = this.index, follow = false) {
-    if (this.throwing || this.game.binoculars) return;
+    if (this.p.busy || this.throwing || this.game.binoculars) return;
     if (i !== 5 && this.mode === "SAFE") {
       if (!follow) this.game.say("SAFE");
       return;
@@ -364,7 +419,10 @@ export class Combat {
       this.cd = 0.35;
       this.game.sound.play("empty");
       if (ammo[1]) this.load();
-      else this.game.say("Empty  /  Find a supply box");
+      else {
+        this.game.radio?.call("dry", 6);
+        this.game.say("Empty  /  Find a supply box");
+      }
       return;
     }
     const view = p.camera.position,
@@ -418,6 +476,7 @@ export class Combat {
       return;
     }
     ammo[0]--;
+    if (p.stance === 2) p.rig.shot = 0.8;
     this.cd = d.delay;
     p.kick = Math.min(0.15, p.kick + d.kick);
     p.pitch = Math.min(1, p.pitch + d.kick * 0.12);
@@ -457,6 +516,7 @@ export class Combat {
         life: i === 5 ? 2.6 : i === 3 || i === 7 ? 4 : 240,
       });
       if (i === 5) {
+        this.game.radio?.call("frag");
         this.throwing = this.projectiles.at(-1);
         this.burst = 0;
         this.game.keys.fire = false;
@@ -497,6 +557,7 @@ export class Combat {
   }
   tick(dt) {
     this.p.rig.drawTime = Math.max(0, (this.p.rig.drawTime || 0) - dt * 3.6);
+    this.equipmentState(dt);
     this.cd -= dt;
     this.hit -= dt;
     if (this.throwing) {
@@ -520,7 +581,7 @@ export class Combat {
         this.throwing = null;
         this.game.sound.play("handle");
       }
-    } else if (this.index >= 0 && this.p.hp > 0) {
+    } else if (!this.p.busy && this.index >= 0 && this.p.hp > 0) {
       const gun = this.equipped.gun;
       const t =
         this.reload > 0

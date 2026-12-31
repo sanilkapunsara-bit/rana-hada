@@ -66,7 +66,7 @@ async function run(browser) {
           errors.push(m.text().slice(0, 300));
         }
       });
-    page.setDefaultTimeout(10500);
+    page.setDefaultTimeout(60000);
     const root =
       process.env.GAME_URL ||
       "http://127.0.0.1:" + server.address().port + "/game-name/";

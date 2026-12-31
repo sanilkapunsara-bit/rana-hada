@@ -1,3 +1,5 @@
+import { fall, movePose } from "./motion.js";
+import { glove, socket } from "./gloves.js";
 import { skinOperator } from "./models.js";
 import { dress } from "./operator.js";
 import * as T from "three";
@@ -21,7 +23,7 @@ export function part(parent, c, x, y, z, w, h, d, shape = cube) {
   return o;
 }
 export class Soldier {
-  constructor(scene, enemy = false) {
+  constructor(scene, enemy = false, variant) {
     this.root = joint(scene);
     this.hips = joint(this.root, 0, 0.9);
     this.chest = joint(this.hips, 0, 0.06);
@@ -51,11 +53,62 @@ export class Soldier {
     for (const y of [-0.189, -0.304])
       part(this.legs[1].thigh, 0x292b23, 0.124, y, 0.033, 0.047, 0.024, 0.081);
     this.weapon = 0;
-    skinOperator(this, enemy);
+    skinOperator(this, enemy, variant);
+    this.arms.forEach(({ fore }, i) => {
+      const hand = glove(i);
+      this.arms[i].hand = hand;
+      this.chest.add(hand);
+      part(
+        fore,
+        0x424237,
+        0,
+        -0.241,
+        0,
+        0.087,
+        0.137,
+        0.088,
+        new T.CylinderGeometry(0.57, 0.39, 1, 12),
+      );
+      part(
+        fore,
+        0x272b24,
+        0,
+        -0.25,
+        0,
+        0.098,
+        0.039,
+        0.098,
+        new T.CylinderGeometry(0.5, 0.5, 1, 12),
+      );
+    });
+    this.aid = part(
+      this.arms[1].fore,
+      0xaaa876,
+      0,
+      -0.314,
+      0,
+      0.095,
+      0.143,
+      0.097,
+      new T.CylinderGeometry(0.45, 0.46, 1, 14),
+    );
+    this.aid.material = this.aid.material.clone();
+    this.aid.visible = false;
     dress(this, enemy);
     this.phase = 0;
   }
   pose(dt, speed, stance, aim, armed, falling, pitch, dead = false, back = 1) {
+    this.aid.visible = false;
+    if (dead) {
+      fall(this, dt);
+      return;
+    }
+    if (this.fall) {
+      this.grip.visible = true;
+      this.hips.position.z = 0;
+      this.head.rotation.z = 0;
+      this.fall = null;
+    }
     const ease = (a, b) => T.MathUtils.lerp(a, b, 1 - Math.exp(-dt * 13));
     const run = T.MathUtils.smoothstep(speed, 1.8, 6.5);
     const cadence = Math.min(15.6, speed * 4.85, 5.55 + speed * 1.29);
@@ -166,6 +219,7 @@ export class Soldier {
         -shin.rotation.x - thigh.rotation.x - lift * (0.43 + run * 0.42);
       ankle.rotation.z = -thigh.rotation.z;
     });
+    movePose(this, dt, speed, stance, falling, back);
     this.solveArms(armed, low);
   }
   shoulder() {
@@ -181,8 +235,8 @@ export class Soldier {
       const a = this.zoom;
       anchor
         .set(
-          0.174 * (1 - a),
-          -0.184 + (this.weapon === 1 ? 0.026 : 0.07) * a,
+          0.157 * (1 - a),
+          -0.171 + (this.weapon === 1 ? 0.022 : 0.09) * a,
           -0.064,
         )
         .applyQuaternion(this.view.quaternion)
@@ -201,7 +255,7 @@ export class Soldier {
       .copy(q)
       .multiply(new T.Quaternion().setFromRotationMatrix(look));
     // Keep the butt planted on the shoulder as pitch changes.
-    const depth = this.weapon === 3 ? 0.52 : 0.322;
+    const depth = this.weapon === 3 ? 0.33 : this.weapon === 12 ? 0.37 : 0.262;
     grip.position
       .copy(c.worldToLocal(anchor))
       .add(new V(0, 0, -depth).applyQuaternion(grip.quaternion));
@@ -212,27 +266,34 @@ export class Soldier {
     }
     this.solveArms(true, false);
   }
+  freeHand(i) {
+    const { fore, hand } = this.arms[i];
+    if (hand.parent !== fore) fore.add(hand);
+    fore.scale.y = 1;
+    hand.position.set(0, -0.323, 0);
+    hand.rotation.set(i ? -0.12 : 1.4, 0, i ? 0.13 : -0.13);
+    hand.visible = true;
+  }
   solveArms(armed, low) {
     if (this.weapon === 6) {
       const f = Math.sin(((this.slash || 0) / 0.38) * Math.PI);
       this.grip.position.set(0.226, 0.31 + f * 0.096, -0.352 - f * 0.21);
       this.grip.rotation.set(-0.21 + f * 0.4, 0.25 * f, 0);
     }
-    this.arms.forEach(({ arm, fore }, i) => {
+    this.arms.forEach(({ arm, fore, hand }, i) => {
       fore.scale.y = 1;
+      hand.visible = true;
       const w = i ? this.motion : -this.motion;
       if (!armed || (!i && (this.weapon === 5 || this.weapon === 6))) {
         arm.rotation.set(low ? 1.9 : -w * 0.78, 0, i ? 0.1 : -0.1);
         fore.rotation.set(0.29, 0, 0);
+        this.freeHand(i);
         return;
       }
+      if (hand.parent !== this.chest) this.chest.add(hand);
       // Solve both arms from the weapon in chest space, with elbows out.
       const down = new V(0, -1, 0);
-      const target = new V(
-        i ? 0.015 : -0.017,
-        this.weapon >= 4 && this.weapon <= 6 ? 0 : i ? -0.066 : 0.021,
-        i ? 0.042 : -0.18,
-      )
+      const target = socket(this.weapon, i)
         .applyQuaternion(this.grip.quaternion)
         .add(this.grip.position)
         .sub(arm.position);
@@ -246,11 +307,13 @@ export class Soldier {
           .sub(arm.position);
         target.lerp(mag, Math.min(1, t * 2.8));
       }
+      hand.position.copy(target).add(arm.position);
+      hand.quaternion.copy(this.grip.quaternion);
       const reach = target.length();
       // The forward hand needs extra reach as the camera moves to eye level.
-      if (this.skin && !i)
-        fore.scale.y = T.MathUtils.clamp((reach - 0.267) / 0.35, 1, 1.39);
-      const lower = 0.35 * fore.scale.y;
+      if (this.skin)
+        fore.scale.y = T.MathUtils.clamp((reach - 0.255) / 0.323, 0.85, 1.66);
+      const lower = 0.315 * fore.scale.y;
       const length = T.MathUtils.clamp(reach, 0.072, 0.286 + lower);
       const axis = target.normalize();
       const pole = new V(i ? 0.6 : -0.57, -1, 0.42);

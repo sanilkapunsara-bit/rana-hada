@@ -12,7 +12,8 @@ export function height(x: f64, z: f64): f64 {
   const d = water(x, z);
   if (d < 0) return Math.max(-1.65, d * 0.25);
   const border = Math.max(Math.abs(x), Math.abs(z));
-  const k = Math.min(1, Math.max(0, (border - 50) / 110));
+  if (border <= 57) return 0;
+  const k = Math.min(1, Math.max(0, (border - 57) / 103));
   let h =
     k *
     (6 +

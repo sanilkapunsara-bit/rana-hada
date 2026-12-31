@@ -15,7 +15,7 @@ export async function loadModels(renderer) {
     .setKTX2Loader(ktx);
   try {
     await Promise.all(
-      [...equipmentNames, "carbine", "heli"].map(async (id) => {
+      [...equipmentNames, "carbine", "heli", "gamunu"].map(async (id) => {
         const { scene } = await loader.loadAsync("./Models/" + id + ".glb");
         scene.traverse((o) => {
           if (o.isMesh) {
@@ -31,6 +31,7 @@ export async function loadModels(renderer) {
     ktx.dispose();
   }
 }
+export const baseModel = () => library.get("gamunu");
 export function helicopter() {
   return library.get("heli")?.clone();
 }

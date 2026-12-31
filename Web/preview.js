@@ -15,7 +15,7 @@ export function portrait(game, item) {
   scene.add(light, new T.HemisphereLight(0xffffff, 0xb5c2da, 2.4));
   let size;
   if (detail) {
-    const soldier = new Soldier(scene);
+    const soldier = new Soldier(scene, false, game.player.rig.variant);
     const [center, extent, angle] = {
       uniform: [1.166, 0.76, Math.PI - 0.19],
       vest: [1.238, 0.56, Math.PI + 0.22],
@@ -27,7 +27,7 @@ export function portrait(game, item) {
     soldier.sleeves.visible = item === "uniform";
     size = extent;
   } else if (body) {
-    const soldier = new Soldier(scene);
+    const soldier = new Soldier(scene, false, game.player.rig.variant);
     const { rack, grip, sheath } = game.player.rig;
     for (const part of [rack, grip, sheath])
       for (const mesh of part.children)
@@ -36,7 +36,7 @@ export function portrait(game, item) {
         );
     soldier.weapon = game.combat.index;
     soldier.pose(1, 0, 0, false, soldier.weapon >= 0, false, 0);
-    if (soldier.weapon < 4 && soldier.weapon >= 0) {
+    if (soldier.weapon >= 0 && ![4, 5, 6, 12].includes(soldier.weapon)) {
       soldier.grip.rotation.set(-0.47, 0.83, 0, "YXZ");
       soldier.solveArms(true, false);
     }

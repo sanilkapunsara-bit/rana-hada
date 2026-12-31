@@ -135,7 +135,11 @@ c.shoot();
 tick(20);
 assert.equal(c.projectiles.length, 1);
 guard.p.set(0, 0, -2);
+// Keep the looter alive through the mine blast. Death is tested separately below.
+g.safe = 1;
 tick(1);
+g.safe = 0;
+assert(p.hp > 0);
 assert.equal(c.projectiles.length, 0, "mine triggers");
 assert(guard.hp <= 0, "mine damage");
 assert(!guard.gun.visible);

@@ -1,3 +1,4 @@
+import { stroke } from "./motion.js";
 import { houses } from "./world.js";
 import { model } from "./weapons.js";
 import { V, Soldier, part } from "./rig.js";
@@ -52,12 +53,22 @@ export class Actor {
     this.kind = kind;
     this.id = id;
     this.friendly = kind === "ally";
-    this.weapon = this.friendly ? 0 : Math.abs(Math.round(x + z)) % 3;
-    this.mag = this.weapon === 2 ? 80 : 30;
+    const weapons = this.friendly ? [0, 13, 14] : [11, 0, 13, 14];
+    this.weapon = weapons[Math.floor(Math.random() * weapons.length)];
+    this.mag = 30;
     this.sees = false;
     this.guard = kind === "guard";
     this.home = new V(x, w.sim.height(x, z), z);
-    this.rig = new Soldier(w.scene, this.guard);
+    const choices = this.guard
+      ? ["guard", "sentry", "militia"]
+      : ["scout", "ranger", "ghillie", "forest"];
+    this.rig = new Soldier(
+      w.scene,
+      this.guard,
+      choices[Math.floor(Math.random() * choices.length)],
+    );
+    this.rig.weapon = this.weapon;
+    this.rig.pose(1, 0, 0, false, true, false, 0);
     const g = this.rig.root;
     if (!this.guard && !this.friendly) {
       g.clear();
@@ -162,7 +173,9 @@ export class Actor {
         .sort(
           (a, b) => a.distanceToSquared(target) - b.distanceToSquared(target),
         );
-      for (const [x, z] of houses)
+      for (const [x, z] of houses.filter(
+        ([x, z]) => Math.hypot(x, z) > 50 || !this.w.baseTick,
+      ))
         if (Math.hypot(x - player.p.x, z - player.p.z) < 16) {
           const room = new V(x, this.w.sim.height(x, z), z + 1);
           if (idx === 0) spots.unshift(room);
@@ -176,13 +189,15 @@ export class Actor {
         ) || target.clone();
       this.path = [];
       // A house has one doorway on its south face. Approach it from outside.
-      for (const [x, z] of houses)
+      for (const [x, z] of houses.filter(
+        ([x, z]) => Math.hypot(x, z) > 50 || !this.w.baseTick,
+      ))
         if (this.cover.x === x && this.cover.z === z + 1) {
           this.path = [new V(x, this.w.sim.height(x, z + 4), z + 4)];
           break;
         }
       if (idx === 0 && game.clock > (this.nextCall ?? 8)) {
-        game.radio?.say("hide", false);
+        game.radio?.say(Math.random() < 0.5 ? "hide" : "care", false);
         this.nextCall = game.clock + 38;
       }
     }
@@ -235,13 +250,15 @@ export class Actor {
       v.length() - 0.06
     )
       return;
-    game.radio?.say("contact", false);
+    if (!(game.radio?.remaining > 0))
+      game.radio?.call?.(["contact2", "cover", "right"][idx] || "contact2", 12);
     game.sound.play("shot", 0.28);
     game.fx?.shot(this.gun);
     a.hear(this.p);
     if (Math.random() < 0.58) {
       game.combat.strike(a, 29);
-      if (a.hp <= 0) game.radio?.say("down", false);
+      if (a.hp <= 0)
+        game.radio?.say(Math.random() < 0.5 ? "down" : "clear2", false);
     }
   }
   defend(dt, game) {
@@ -314,6 +331,31 @@ export class Actor {
       this.sees = false;
       return;
     }
+    if (
+      this.hp > 0 &&
+      (this.guard || this.friendly) &&
+      w.sim.height(p.x, p.z) < -0.92 &&
+      d < 112
+    ) {
+      this.gun.visible = false;
+      rig.rack.visible = false;
+      rig.sheath.visible = false;
+      this.replan -= dt;
+      const dest = this.friendly ? player.p : this.last || this.home;
+      if (p.distanceTo(dest) > 1.6) this.moveTo(dest, 2.25, dt);
+      p.y = -0.94;
+      this.phase += dt * 4.3;
+      stroke(rig, this.phase, 2);
+      this.sees = false;
+      this.afloat = true;
+      return;
+    }
+    if (this.afloat) {
+      this.afloat = false;
+      this.gun.visible = this.hp > 0;
+      rig.rack.visible = true;
+      rig.sheath.visible = true;
+    }
     if (this.friendly && !this.sentry) {
       this.replan -= dt;
       this.follow(dt, game);
@@ -336,7 +378,7 @@ export class Actor {
         this.hp = this.guard || this.sentry ? 100 : 36;
         if (this.guard || this.sentry) {
           this.gun.visible = true;
-          this.mag = this.weapon === 2 ? 80 : 30;
+          this.mag = 30;
         }
         p.copy(this.home);
         rig.root.rotation.x = 0;
@@ -454,7 +496,7 @@ export class Actor {
       rig.align(goal);
       if (this.cool <= 0 && !this.mag) {
         this.cool = 2.5;
-        this.mag = this.weapon === 2 ? 80 : 30;
+        this.mag = 30;
         return;
       }
       if (this.cool <= 0) {

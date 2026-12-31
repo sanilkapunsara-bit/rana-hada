@@ -30,7 +30,11 @@ export class Game {
   constructor(renderer, hud, sim, cfg, audio, save, defs, write) {
     this.cfg = cfg;
     this.write = write;
+    this.completed = { ...save.completed };
+    if (save.stage >= 7) this.completed.training = true;
+    if (save.stage === 14) this.completed[save.story ? "dawn" : "solo"] = true;
     this.sound = new Sound(audio);
+    this.sound.setLevels(cfg);
     this.renderer = renderer;
     this.lighting = new Lighting(this.renderer);
     this.hud = hud.getContext("2d");
@@ -66,6 +70,10 @@ export class Game {
         0;
     this.safe = 4;
     this.campaign = new Campaign(this, save);
+    if (save.stage === 7 && save.launch) {
+      if (save.launch === "dawn") this.campaign.contextual();
+      else this.campaign.interact();
+    }
     this.weather = new Weather(this);
     this.pause(true);
     this.resize();
@@ -78,6 +86,7 @@ export class Game {
   inventoryView() {
     const p = this.player,
       rig = p.rig;
+    if (p.busy || this.dead) return;
     const wasFirstPerson = p.firstPerson;
     // Draw one frame from eye level. The inventory never changes the
     // saved perspective or advances the simulation.
@@ -118,8 +127,10 @@ export class Game {
     camera.updateProjectionMatrix();
   }
   save() {
+    if (this.restarting) return;
     const c = this.combat;
     this.write({
+      completed: this.completed,
       time: this.time,
       spawn: this.checkpoint.toArray(),
       slots: c.slots.map((t) =>
@@ -182,9 +193,16 @@ export class Game {
     if (this.campaign?.story) this.campaign.story.damage += Math.min(n, p.hp);
     p.hp = Math.max(0, p.hp - n);
     this.damage = 1;
+    if (p.hp > 0) this.radio?.call?.("wounded", 5);
     this.fx?.hit(p.p.clone().add(new V(0, 1, 0)), true);
     if (p.hp <= 0) {
       this.dead = 3;
+      p.healing = p.vault = null;
+      p.swimming = this.binoculars = this.scoped = false;
+      this.combat.reload = this.combat.burst = 0;
+      this.combat.resetPose();
+      p.rig.aid.visible = false;
+      p.rig.root.visible = true;
       for (const key in this.keys) this.keys[key] = false;
     }
   }
@@ -195,6 +213,30 @@ export class Game {
       Object.keys(this.cfg.keys).map((k) => [k, false]),
     );
     if (state && this.clock) this.save();
+  }
+  get currentMission() {
+    return this.campaign.stage < 7
+      ? "training"
+      : this.campaign.story
+        ? "dawn"
+        : "solo";
+  }
+  replay(id) {
+    if (id !== this.currentMission && !this.completed[id]) return;
+    const training = id === "training";
+    this.write({
+      stage: training ? null : 7,
+      mission: training ? 0 : 1,
+      spawn: [0, 0, training ? 0 : 21],
+      completed: this.completed,
+      launch: training ? null : id,
+      firstPerson: this.player.firstPerson,
+    });
+    this.restarting = true;
+    try {
+      sessionStorage.setItem("ranaReplay" + location.pathname, "1");
+    } catch {}
+    location.reload();
   }
   restartFlight() {
     // Reload the scene so the previous mission's collapsed structures reset.
@@ -212,6 +254,20 @@ export class Game {
       return;
     }
     if (this.paused || this.dead) return;
+    if (
+      this.player.busy &&
+      ![
+        "forward",
+        "back",
+        "left",
+        "right",
+        "walk",
+        "map",
+        "perspective",
+        "skip",
+      ].includes(name)
+    )
+      return;
     if (
       name === "leanRight" &&
       !this.campaign?.film &&
@@ -265,7 +321,7 @@ export class Game {
       p.firstPerson = !p.firstPerson;
       p.follow(1);
     }
-    if (name === "jump") p.jump();
+    if (name === "jump" && !c.throwing) p.jump();
     if (name === "shoulder") p.side *= -1;
     if (name === "crouch" || name === "prone") {
       if (!p.change(name === "crouch" ? 1 : (p.stance + 1) % 3))
@@ -289,6 +345,7 @@ export class Game {
     const p = this.player,
       c = this.combat;
     this.clock += dt;
+    this.world.baseTick?.(p.p, this.time, dt);
     this.time += dt;
     this.safe -= dt;
     this.noteTime -= dt;
@@ -303,9 +360,18 @@ export class Game {
       if ((this.dead -= dt) <= 0) {
         this.dead = 0;
         p.hp = p.energy = 100;
+        p.stance = p.aim = p.kick = p.pitch = 0;
+        p.height = 1.84;
+        p.rig.grip.visible = true;
+        p.yaw = p.facing =
+          this.campaign?.stage === 0 || this.campaign?.stage === 7
+            ? Math.PI
+            : 0;
         p.p.copy(this.checkpoint);
         p.vel.set(0, 0, 0);
         p.grounded = true;
+        p.rig.pose(1, 0, 0, false, c.index >= 0, false, 0);
+        p.follow(1);
         this.safe = 5;
         this.say("Checkpoint  /  Protected for 5 seconds");
       }

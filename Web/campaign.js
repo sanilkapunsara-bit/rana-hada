@@ -201,7 +201,7 @@ export class Campaign {
         });
       } else if (!this.story.done) this.film = "results";
     } else if (this.solo) {
-      this.setPlayer(97, -37);
+      this.setPlayer(save.spawn?.[0] ?? 97, save.spawn?.[2] ?? -37);
       for (const a of g.combat.friends) a.rig.root.visible = false;
       if (this.stage >= 11)
         for (const a of this.guards) {
@@ -284,7 +284,20 @@ export class Campaign {
     this.progress = 0;
     this.elapsed = 0;
     const g = this.g;
-    if (this.story && n >= 8 && n <= 13) {
+    if (n === 7) g.completed.training = true;
+    if (n === 14) g.completed[this.story ? "dawn" : "solo"] = true;
+    const training = [
+      [0, 0],
+      [0, 13],
+      [-5, 11],
+      [-5, 5],
+      [-5, -2],
+      [0, 0],
+      [0, 0],
+      [0, 19],
+    ];
+    if (training[n]) g.checkpoint.copy(this.point(...training[n]));
+    if (n >= 8 && n <= 13) {
       const spawn = {
         8: [97, -37],
         9: [97, -58],
@@ -293,7 +306,7 @@ export class Campaign {
         12: [97, -81],
         13: [103, -95],
       }[n];
-      this.story.spawn = spawn;
+      if (this.story) this.story.spawn = spawn;
       g.checkpoint.copy(this.point(...spawn));
     }
     if (n === 5) this.hits = g.combat.rangeHits || 0;
@@ -758,7 +771,7 @@ export class Campaign {
         label(Math.round(this.distance) + " m", x, y + 17, 14, "#ffe397");
       }
       c.fillStyle = "#0f1619b0";
-      c.fillRect(W / 2 - 196, 12, 392, 47);
+
       label(
         this.stage < 8
           ? si
@@ -770,9 +783,9 @@ export class Campaign {
         W / 2,
         29,
         13,
-        "#e2bd65",
+        "#fff",
       );
-      label(this.label, W / 2, 50, 16, "#fff", "center", 378);
+      label(this.label, W / 2, 44, 13, "#fff", "center", 378);
       if (this.progress) {
         c.fillStyle = "#ffcc65";
         c.fillRect(W / 2 - 196, 57, (392 * this.progress) / 2.4, 3);
@@ -806,8 +819,8 @@ export class Campaign {
     if (r.remaining > 0) {
       const y = this.film ? H - 17 : g.binoculars ? H - 39 : H - 184;
       c.fillStyle = "#080c0bc9";
-      c.fillRect(W * 0.16, y - 22, W * 0.68, 31);
-      label(r.who + "  ·  " + r.text, W / 2, y, 14, "#fff", "center", W * 0.65);
+
+      label(r.who + "  ·  " + r.text, W / 2, y, 12, "#fff", "center", W * 0.65);
     }
     dawn.overlay(this, label, W, H, si);
     c.restore();

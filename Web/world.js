@@ -1,3 +1,4 @@
+import { insideBase, gamunu } from "./gamunu.js";
 import { fortify, sites } from "./front.js";
 import * as T from "three";
 import { finish, palm, crown, fronds, leaves, sky } from "./forest.js";
@@ -177,6 +178,7 @@ export class World extends Collision {
     this.water = createWater();
     scene.add(this.water);
     this.structures();
+    gamunu(this);
     fortify(this, Batch, plaster);
   }
   structures() {
@@ -206,6 +208,7 @@ export class World extends Collision {
       this.add(x, y, z, w, h, d);
     };
     for (const [x, z] of houses) {
+      if (insideBase(x, z)) continue;
       let y = this.sim.height(x, z);
       const abandoned = x < -40;
       const tint = abandoned ? 0x97917a : x > 0 ? 0xe0be89 : 0xc9c6ab;
@@ -305,7 +308,7 @@ export class World extends Collision {
         for (let j = -3; j <= 3; j++)
           b.put(cube, 0x54402e, x + j, y + 3, z, 0.15, 0.25, 6.4);
     }
-    for (const [x, z] of bases) {
+    for (const [x, z] of bases.slice(1)) {
       for (let i = 0; i < 11; i++) {
         const a = x - 8.7,
           y = this.sim.height(a, z - i * 2);
@@ -434,22 +437,23 @@ export class World extends Collision {
         s = landmark ? 8 + j * 0.99 : 4 + rnd() * 7,
         type = landmark ? 1 : rnd();
       if (
-        !landmark &&
-        (this.sim.water(x, z) < 1 ||
-          (Math.abs(x - 97) < 7 && z > -81 && z < -27) ||
-          Math.abs(x - 11) < 4.4 ||
-          Math.abs(z - 14) < 3 ||
-          sites.some(
-            (s) =>
-              Math.abs(s.x - x) < (s.major ? 21 : 10) &&
-              z - s.z > (s.major ? -20 : -10) &&
-              z - s.z < (s.major ? 50 : 14),
-          ) ||
-          bases.some(
-            ([a, b]) =>
-              (Math.abs(x - a) < 19 && Math.abs(z - b) < 29) ||
-              (Math.abs(x) < 6 && Math.abs(z) < 52),
-          ))
+        insideBase(x, z) ||
+        (!landmark &&
+          (this.sim.water(x, z) < 1 ||
+            (Math.abs(x - 97) < 7 && z > -81 && z < -27) ||
+            Math.abs(x - 11) < 4.4 ||
+            Math.abs(z - 14) < 3 ||
+            sites.some(
+              (s) =>
+                Math.abs(s.x - x) < (s.major ? 21 : 10) &&
+                z - s.z > (s.major ? -20 : -10) &&
+                z - s.z < (s.major ? 50 : 14),
+            ) ||
+            bases.some(
+              ([a, b]) =>
+                (Math.abs(x - a) < 19 && Math.abs(z - b) < 29) ||
+                (Math.abs(x) < 6 && Math.abs(z) < 52),
+            )))
       )
         continue;
       const rock = type < 0.14,
@@ -525,6 +529,7 @@ export class World extends Collision {
         if (
           Math.abs(x - 11) < 3.55 ||
           Math.abs(z - 14) < 3 ||
+          insideBase(x, z) ||
           this.sim.water(x, z) < 0.5 ||
           houses.some(([a, b]) => Math.abs(x - a) < 4 && Math.abs(z - b) < 4)
         )
@@ -536,21 +541,6 @@ export class World extends Collision {
         this.brush.push(spot);
         crown(floras, x, h(x, z) - 0.13, z, 0.38 + flora() * 0.77, flora, 7);
       }
-      if (cx === 0 && cz === 0)
-        for (const [x, z] of [
-          [-7, -5],
-          [-9, -13],
-          [6, -8],
-          [7, -12],
-          [15, -16],
-          [-8, 2],
-          [8, -20],
-          [-4, -29],
-          [5, -32],
-        ]) {
-          crown(floras, x, h(x, z) - 0.19, z, 1.23, flora, 19);
-          rocks.put(stone, 0xb9b8b3, x, h(x, z) - 0.13, z, 1.65, 1.2, 1.41, z);
-        }
     }
     const grass = detail ? new Grass(group, 3100) : null;
     if (detail)
@@ -561,6 +551,7 @@ export class World extends Collision {
           Math.abs(x - 11) < 3.4 ||
           Math.abs(z - 14) < 2.6 ||
           (Math.abs(x) < 5.8 && Math.abs(z + 12) < 17) ||
+          insideBase(x, z) ||
           this.sim.water(x, z) < 1 ||
           houses.some(([u, v]) => Math.abs(u - x) < 4 && Math.abs(v - z) < 4)
         )

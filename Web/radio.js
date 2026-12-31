@@ -1,5 +1,15 @@
 // Sinhala is the spoken language in both UI locales.
 const lines = {
+  contact2: [2, 2.61, "ටෙරා! ටෙරා! කවර් එකක් ගන්න!"],
+  cover: [2, 1.58, "මං කවර් කරන්නම්!"],
+  loading: [2, 1.18, "රීලෝඩින්!"],
+  wounded: [2, 3.17, "මට වැදුණා! කවර්, කවර්!"],
+  dry: [2, 2.88, "ඇමෝ නෑ! ඇමෝ, ඇමෝ දෙන්න!"],
+  frag: [2, 1.04, "ග්‍රෙනේඩ්!"],
+  ready: [2, 2.33, "මං හරි! ඉස්සරහට යමු!"],
+  right: [2, 1.81, "දකුණු පැත්ත බලන්න!"],
+  care: [2, 1.37, "පරිස්සමින්!"],
+  clear2: [2, 1.9, "මේ පැත්ත දැන් හරි."],
   welcome: [0, 6, "ගැමුණු කඳවුරට සාදරයෙන් පිළිගන්නවා. අද ඔබේ පළමු පුහුණු දිනයයි."],
   run: [0, 5, "මුලින්ම ශාරීරික පුහුණුව. සලකුණු පසු කරමින් දුවන්න."],
   jump: [0, 4, "දැන් බාධකය උඩින් පනින්න."],
@@ -44,6 +54,16 @@ export class Radio {
             .then((b) => (this.buffers[key] = b))
             .catch(() => {});
   }
+  call(id, delay = 3) {
+    this.last ??= {};
+    if (
+      (this.last[id] ?? -100) + delay > this.game.clock ||
+      this.game.campaign?.film
+    )
+      return;
+    this.last[id] = this.game.clock;
+    this.say(id);
+  }
   say(id, force = true) {
     if (!force && this.remaining > 0) return;
     this.source?.stop();
@@ -57,7 +77,7 @@ export class Radio {
     if (clip && ctx) {
       this.source = ctx.createBufferSource();
       this.source.buffer = clip;
-      this.source.connect(ctx.destination);
+      this.source.connect(this.game.sound.voice);
       this.source.start();
     }
   }

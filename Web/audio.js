@@ -1,8 +1,17 @@
 export class Sound {
+  setLevels(cfg) {
+    if (!this.ctx) return;
+    this.output.gain.value = cfg.sfx ?? 1;
+    this.voice.gain.value = cfg.voice ?? 1;
+  }
   constructor(ctx) {
     this.ctx = ctx;
     this.clips = new Map();
     if (!ctx) return;
+    this.output = ctx.createGain();
+    this.voice = ctx.createGain();
+    this.output.connect(ctx.destination);
+    this.voice.connect(ctx.destination);
     // Allow the first shots to use the synthesized fallback during decoding.
     this.ready = Promise.all(
       ["shot", "heavy", "reload", "boom", "step", "rotor"].map(async (type) => {
@@ -28,7 +37,7 @@ export class Sound {
     source.loop = true;
     f.frequency.value = 640;
     g.gain.value = 0.079;
-    source.connect(f).connect(g).connect(ctx.destination);
+    source.connect(f).connect(g).connect(this.output);
     source.start();
     this.wind = g;
     this.windFilter = f;
@@ -44,7 +53,7 @@ export class Sound {
       src.buffer = this.clips.get("rotor");
       this.rotor = c.createGain();
       this.rotor.gain.value = 0;
-      src.connect(this.rotor).connect(c.destination);
+      src.connect(this.rotor).connect(this.output);
       src.start();
     }
     this.rotor?.gain.setTargetAtTime(rotor ? 0.47 : 0, c.currentTime, 0.25);
@@ -73,7 +82,7 @@ export class Sound {
       g.gain.value =
         vol *
         { step: 0.32, shot: 0.63, heavy: 0.6, reload: 0.46, boom: 0.79 }[type];
-      src.connect(g).connect(c.destination);
+      src.connect(g).connect(this.output);
       src.start();
       return;
     }
@@ -83,7 +92,7 @@ export class Sound {
     f.frequency.exponentialRampToValueAtTime(95, t + duration);
     g.gain.setValueAtTime(level * vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    src.connect(f).connect(g).connect(c.destination);
+    src.connect(f).connect(g).connect(this.output);
     src.start(t, Math.random() * 0.49);
     src.stop(t + duration);
   }

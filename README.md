@@ -23,7 +23,7 @@ Open [the local game](http://127.0.0.1:8062/) and click **Play Now**. If the mou
 
 **රණ හඬ** is the Sinhala title. Select Sinhala or English in the upper right of the start screen. The game remembers this choice. **ක්‍රීඩා කරන්න** starts the game and **සැකසුම්** opens Settings. Existing browser saves and remaps keep their original storage keys.
 
-The original supplied recording in `docs/StreamingAssets/ayu_rakkanthu_awada.mp3` loops while the menu is open. If autoplay is blocked, click the menu or press a key. The lower-left volume slider pauses music at zero and resumes it above zero. Adjust Menu music independently of gameplay audio, or mute everything with the speaker button. The track pauses when the tab is hidden and stops when loading starts. The Unity Web template shares the title and MP3 player with the browser menu.
+The original supplied recording in `docs/StreamingAssets/ayu_rakkanthu_awada.mp3` loops while the menu is open. If autoplay is blocked, click the menu or press a key. The lower-left volume slider pauses music at zero and resumes it above zero. Adjust Menu music independently of gameplay audio, or mute everything with the speaker button. The track pauses when the tab is hidden and continues during loading, then stops when gameplay starts. The Unity Web template shares the title and MP3 player with the browser menu.
 
 The following graphics features apply to the standalone browser build.
 
@@ -39,22 +39,22 @@ The following graphics features apply to the standalone browser build.
 
 The [tactical map](Screenshots/sectors.jpg) uses small squares for the 32 new posts. HQ 1–5 have eight buildings each, two enemy defensive belts, a friendly line, checkpoints, bunkers, radio masts, static artillery and mortar positions, and a moving observation drone. A stronghold fields up to 17 hostile and five friendly defenders. Nearby troops exchange fire, regroup and respawn. Distant sectors approximate casualties on a timer. Only friendly personnel appear on the radar.
 
-The field update uses two [supplied operators and ten weapons](docs/Models/FIELD.md) with the supplied camouflage. The AWM, AK-47 and MP5 assets are CC BY-NC 4.0. Keep this build noncommercial. Check the individual asset terms before redistributing it.
+The field update uses seven [supplied operators and ten weapons](docs/Models/FIELD.md) with the supplied camouflage. The AWM, AK-47 and MP5 assets are CC BY-NC 4.0. Keep this build noncommercial. Check the individual asset terms before redistributing it.
 
 ## Gamunu training, Silent Dawn and Silent Canopy
 
-The browser edition starts at Gamunu. Press **Enter** to skip a cinematic. The menu language changes the interface and objective text. Dialogue subtitles stay in Sinhala. The pilot, teammate and guard have recorded Sinhala lines. Instructor dialogue appears as subtitles.
+The browser edition starts at Gamunu. Press **Enter** to skip a cinematic. The menu language changes the interface and objective text. Dialogue subtitles stay in Sinhala. The pilot, teammate and guard have synthesized Sinhala lines. Ten short radio calls cover contact, cover, reloading, injury, empty magazines, grenade throws and squad status. Instructor dialogue appears as subtitles.
 
 1. Sprint through the first gate and turn through the second one. Jump the hurdle. Press **Z** twice to go prone and crawl through the tunnel. Stand up at the far end and return to the firing line.
 2. Hold the right mouse button and fire at a range target with the left button. Reload and follow the gold marker to the helicopter. At the helicopter press **E** for Operation Silent Dawn with the squad or **F** for Silent Canopy alone.
 3. In Silent Canopy, after the [insertion sequence](Screenshots/insertion.jpg), approach the scouting point alone. Press **N** and keep the bunker in the binocular view until the progress bar fills. Getting detected before scouting is complete resets this section.
 4. Complete the bunker encounter and use **F** at the two indicated game objectives. Return to the extraction marker and press **F** to fly home. Free patrol remains available afterward.
 5. **M** shows the current objective. Blue markers indicate allies. The ring turns yellow on detection. Solo play hides teammates. Outside solo play, teammates follow the player, seek bushes and rooms when the player stops and can engage guards.
-6. Weather shifts between clear skies, rainfall and fog as the daylight cycle runs. Medium and High enable moving shadows. Current stage, checkpoint, carried equipment, health, medicines, drops and clock are stored locally in the browser. Loading a solo stage returns the player to the landing zone. Partial patrol eliminations and projectiles reset.
+6. Weather shifts between clear skies, rainfall and fog as the daylight cycle runs. Medium and High enable moving shadows. Current stage, checkpoint, carried equipment, health, medicines, drops and clock are stored locally in the browser. After death or a reload, play resumes at the last saved checkpoint. Partial patrol eliminations and projectiles reset.
 
 ### Operation Silent Dawn
 
-Press **E** to rappel or Enter to skip the flight. Investigate the vehicle with **E**. At the lookout press **N**, then center each of the three diamonds for just over a second. Enter the command building through its south door and inspect the table with **E**. Hold **E** for 2.4 seconds at each marked objective. After the countdown return to the landing zone and press **E** to extract. The mission ends with a scored debrief. Replay resets the mission scene and goes through the menu. Free patrol players can return to the Gamunu helicopter and press **E** to reopen mission selection.
+Press **E** to rappel or Enter to skip the flight. Investigate the vehicle with **E**. At the lookout press **N**, then center each of the three diamonds for just over a second. Enter the command building through its south door and inspect the table with **E**. Hold **E** for 2.4 seconds at each marked objective. After the countdown return to the landing zone and press **E** to extract. The mission ends with a scored debrief. The pause menu can replay completed missions directly, including the opening sequence. Free patrol players can return to the Gamunu helicopter and press **E** to reopen mission selection.
 
 New story dialogue uses English or Sinhala subtitles. The squad follows during reconnaissance and holds fire until detection. Checkpoints retain collected intelligence and guard health and position. The web adaptation is short and uses procedural poses and scripted encounters. The cinematic does not include a fully animated helicopter interior or facial performances.
 
@@ -79,13 +79,17 @@ New story dialogue uses English or Sinhala subtitles. The squad follows during r
 
 ### Inventory and loot
 
-Collect bandages, a first aid kit, morphine or painkiller pills near the green supply box using **Tab** or **F**. The four consumables count toward the weight limit. Click a medical item in the carried list to restore game health when injured. The supply box itself refills ammunition, heals and saves a checkpoint.
+Collect bandages, a first aid kit, morphine or painkiller pills near the green supply box using **Tab** or **F**. The four consumables count toward the weight limit. Click a medical item in the carried list when injured. The inventory closes and a progress bar appears above the compass. Fire is locked until treatment finishes. Entering deep water interrupts treatment without consuming the item. The supply box itself refills ammunition, heals and saves a checkpoint.
 
 [Inventory preview](Screenshots/inventory.jpg) · [Tactical map](Screenshots/map.jpg)
 
 Press **Tab** to see nearby items, a preview of your operator and a list of equipment. Click a weapon to equip it, or click its **↓** button to drop it. Filter the Ground list by type. The small map tile opens the tactical map. Pick up a fallen guard’s weapon by standing nearby and using **F** or the Ground panel. Your gear and ammunition must fit within 32 kg. Resupply boxes refill only the items you carry, up to this limit.
 
 Eight weapons lie about four metres toward the first training gate. Walk beside the row and use Tab to inspect nearby items. Either firearm slot can hold an AWP Ember Drake, AWM, SVD, AK-47, pistol, M16A4, MP5, Uzi, Type 56-1, Type 56-2 or PKMG. Some models share geometry. The sniper profiles use a magnified sight. Both slots can hold the same model, and each weapon keeps its own ammunition. The launcher slot holds one RPG or one grenade launcher. Both launchers and a PKMG are on the ground at the start of the range. Back-mounted weapons hide during shoulder zoom to keep the camera clear.
+
+**Space** vaults a low barrier when facing it at close range with a clear landing. In deep water the operator swims automatically. Weapons are stowed until you reach the shallows.
+
+**Escape → Missions** lists completed operations for replay. **Restart mission** resets the active operation and equipment while keeping completion marks. **Graphics & sound** includes independent controls for effects, radio voices and menu music.
 
 **Controls** lets you rebind actions. Selecting an occupied key swaps actions. Browsers reserve some shortcuts and can always use Escape to exit mouse capture. **Settings** provides sensitivity, camera distance, graphics, FPS, sound and fullscreen. Losing focus pauses the game. Click Resume to capture the mouse again.
 
@@ -157,4 +161,4 @@ With the server running on port 8062, `node Tests/campaign.cjs` exercises the tr
 - Simulation checks cover overhead clearance, jumping, free look, speed differences, camera versus muzzle obstruction, AI sight and pursuit, damage, explosive timing, respawning, and chunk eviction across seven regions.
 - A five-second rotating range sample in headless Chrome on the RTX 4050 Laptop GPU averaged 144 animation frames per second at 1920 × 1080 on Medium and High. A second High sweep at the lake with reflections active also averaged 144 FPS. The test requests a high-performance GPU and reports the actual renderer. This short run cannot predict sustained gameplay or long-session thermal behavior.
 - C# runtime and editor scripts were compiled with Roslyn against Unity 2021 API reference assemblies. Verify Unity 6 import, animations, runtime navigation, Web and Windows builds in an activated editor.
-- The soldier mesh is automatically weighted to the game skeleton. Extreme poses can still show joint distortion. Some variants share a base mesh. The grenade launcher, mines and buildings use procedural geometry. Aiming uses shoulder zoom or a first-person view. Enemies use simplified perception and combat. Rivers and the lake are shallow, with no swimming system. The browser uses grid navigation and dynamic lighting. There are no baked lightmaps, multi-mission campaign or multiplayer. Listen for footsteps, shots and ambient wind on actual speakers, try alt-tabbing during play and check sustained FPS on the target device before release.
+- The soldier mesh is automatically weighted to the game skeleton. Extreme poses can still show joint distortion. Some variants share a base mesh. The grenade launcher, mines and buildings use procedural geometry. Aiming uses shoulder zoom or a first-person view. Enemies use simplified perception and combat. The river and lake support surface swimming. The browser uses grid navigation and dynamic lighting. There are no baked lightmaps or multiplayer. Listen for footsteps, shots and ambient wind on actual speakers, try alt-tabbing during play and check sustained FPS on the target device before release.

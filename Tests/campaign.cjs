@@ -67,6 +67,7 @@ const { chromium } = require("playwright"),
       testGame.keys.forward = true;
       step(26);
       testGame.keys.forward = false;
+      step(35);
     });
     await stage(3);
     await run(() => {
@@ -105,7 +106,13 @@ const { chromium } = require("playwright"),
           const item = b.nearby.find((t) => t.i === 16 + k);
           if (!item || !b.interact(item)) throw Error("med " + k);
         }
+        const rounds = b.equipped.ammo[0];
         b.useMed(1);
+        b.shoot();
+        step(20);
+        if (b.equipped.ammo[0] !== rounds || g.player.hp !== 42)
+          throw Error("med lock");
+        step(180);
         if (g.player.hp !== 60 || b.meds[1] !== 0) throw Error("med use");
         g.player.hp = 100;
         place(0, 3.7);
@@ -299,6 +306,11 @@ const { chromium } = require("playwright"),
     });
     await stage(14);
     assert.equal(await run(() => testGame.campaign.film), "results");
+    assert.deepEqual(await run(() => testGame.completed), {
+      training: true,
+      solo: true,
+      dawn: true,
+    });
     await snap("debrief");
     assert.deepEqual(errors, []);
     console.log(

@@ -127,7 +127,7 @@ export function draw(game) {
   rect(24, H - 30, 124, 5, "#0a1410aa");
   rect(24, H - 30, p.hp * 1.24, 5, p.hp < 34 ? "#e86e55" : green);
   rect(24, H - 21, p.energy * 1.24, 2, white);
-  const i = b.index,
+  const i = p.busy ? -1 : b.index,
     a = b.equipped?.ammo,
     right = W - 23;
   // Silhouettes stay readable over both sky and foliage.
@@ -156,7 +156,15 @@ export function draw(game) {
   c.restore();
   const ink = "#f4f3e6df";
   text(
-    i < 0 ? (si ? "නිරායුධ" : "Unarmed") : b.defs[i].title,
+    p.swimming
+      ? si
+        ? "පිහිනීම"
+        : "Swimming"
+      : i < 0
+        ? si
+          ? "නිරායුධ"
+          : "Unarmed"
+        : b.defs[i].title,
     right,
     H - 43,
     13,
@@ -164,7 +172,7 @@ export function draw(game) {
     "right",
     "Barlow",
   );
-  if (a && i !== 6) {
+  if (a && i >= 0 && i !== 6) {
     const mode =
       b.reload > 0
         ? si
@@ -250,9 +258,21 @@ export function draw(game) {
         "  /  " +
         (si ? "ඉඩ නැත" : b.canTake(pickup));
   }
-  if (msg) {
-    let ww = Math.max(160, msg.length * 6.8 + 28);
-    rect((W - ww) / 2, H - 162, ww, 25, dark);
+  if (p.healing) {
+    const { j, time, duration } = p.healing,
+      def = b.defs[16 + j],
+      fraction = Math.min(1, time / duration);
+    text(
+      (si ? def.si : def.title) + "   " + Math.round(fraction * 100) + "%",
+      W / 2,
+      H - 159,
+      13,
+      white,
+      "center",
+    );
+    rect(W / 2 - 96, H - 151, 192, 5, "#303638aa");
+    rect(W / 2 - 96, H - 151, 192 * fraction, 5, "#c1df90");
+  } else if (msg) {
     text(msg.toUpperCase(), W / 2, H - 145, 11, white, "center");
   }
   game.campaign?.draw(c, W, H);

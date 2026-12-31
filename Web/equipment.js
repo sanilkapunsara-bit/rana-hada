@@ -32,6 +32,11 @@ const weapons = new Map(),
   uniforms = [];
 export const equipmentNames = [
   "guard",
+  "ranger",
+  "forest",
+  "ghillie",
+  "sentry",
+  "militia",
   "scout",
   ...Object.values(profiles).map((a) => a[0]),
 ];
@@ -154,26 +159,58 @@ export async function fitEquipment(library) {
     }
     weapons.set(+i, item);
   }
-  uniforms[0] = tailor(library.get("scout"), false, print);
-  uniforms[1] = tailor(library.get("guard"), true, print);
+  for (const name of [
+    "scout",
+    "ranger",
+    "forest",
+    "ghillie",
+    "guard",
+    "sentry",
+    "militia",
+  ]) {
+    uniforms[name] = tailor(
+      library.get(name),
+      ["guard", "sentry", "militia"].includes(name),
+      print,
+      name,
+    );
+  }
 }
 // Bake the source bind pose into the gameplay skeleton once. Preserve the
 // original shoulder weights and place each elbow on the IK hinge.
-function tailor(scene, enemy, print) {
+function tailor(scene, enemy, print, name) {
   scene.updateMatrixWorld(true);
   const bounds = new T.Box3().setFromObject(scene, true),
     center = bounds.getCenter(new V()),
     scale = 1.84 / bounds.getSize(new V()).y;
   const pieces = [];
   scene.traverse((o) => {
-    if (
-      !o.isSkinnedMesh ||
-      /dummy|Eye_Water|Eye_Occlusion/.test(o.material.name)
-    )
+    if (!o.isMesh || /dummy|Eye_Water|Eye_Occlusion/.test(o.material.name))
       return;
     const geo = unpack(o),
       { position: p, skinIndex: ids, skinWeight: weights } = geo.attributes;
-    const sleeve = [],
+    if (
+      name === "ranger" &&
+      (/Headphones/.test(o.material.name) || p.getY(0) < -1e6)
+    )
+      return;
+    if (name === "ranger") {
+      geo.computeBoundingBox();
+      const size = geo.boundingBox.getSize(new V());
+      if (size.y > 2e5 && size.y < 2.5e5 && size.x > 1e6) return;
+    }
+    if (!ids) {
+      geo.setAttribute(
+        "skinIndex",
+        new T.Uint16BufferAttribute(new Uint16Array(p.count * 4), 4),
+      );
+      geo.setAttribute(
+        "skinWeight",
+        new T.Float32BufferAttribute(new Float32Array(p.count * 4), 4),
+      );
+    }
+    const cut = [],
+      sleeve = [],
       body = [],
       armFlags = [],
       v = new V(),
@@ -191,19 +228,41 @@ function tailor(scene, enemy, print) {
       let x = -v.x,
         y = v.y + 0.92,
         z = -v.z + (enemy ? 0.055 : 0);
+      if (name === "ranger") {
+        x = -p.getX(j) * 0.000000907;
+        y = p.getY(j) * 0.000000907;
+        z = -p.getZ(j) * 0.000000907;
+      }
       const side = x > 0 ? 1 : -1;
       let arm = 0;
-      for (let k = 0; k < 4; k++) {
-        const name = o.skeleton.bones[ids.getComponent(j, k)]?.name || "";
-        if (
-          /arm|elbow|hand|wrist|finger|thumb|pinky|index|ring|middle/i.test(
-            name,
-          ) &&
-          !/shoulder_1|head|spine/i.test(name)
-        )
-          arm += weights.getComponent(j, k);
-      }
+      if (o.isSkinnedMesh)
+        for (let k = 0; k < 4; k++) {
+          const name = o.skeleton.bones[ids.getComponent(j, k)]?.name || "";
+          if (
+            /arm|elbow|hand|wrist|finger|thumb|pinky|index|ring|middle/i.test(
+              name,
+            ) &&
+            !/shoulder_1|head|spine/i.test(name)
+          )
+            arm += weights.getComponent(j, k);
+        }
+      const flat = ["sentry", "militia", "ghillie"].includes(name);
+      if (flat)
+        arm =
+          y > 1.12 && y < 1.6
+            ? T.MathUtils.smoothstep(Math.abs(x), 0.177, 0.26)
+            : 0;
+      if (name === "guard" && Math.abs(x) > 0.245 && y > 0.78 && y < 1.54)
+        arm = 1;
+      if (name === "ranger" && Math.abs(x) > 0.275 && y > 0.81 && y < 1.49)
+        arm = 1;
+      if (name === "forest")
+        arm =
+          y > 1.01 && y < 1.57
+            ? T.MathUtils.smoothstep(Math.abs(x), 0.19, 0.29)
+            : 0;
       arm = T.MathUtils.clamp(arm, 0, 1);
+      let trim = false;
       let a = 0,
         b = 1,
         t = T.MathUtils.smoothstep(y, 0.91, 1.08);
@@ -224,6 +283,22 @@ function tailor(scene, enemy, print) {
             1.03,
             enemy ? 0.06 : -0.076,
           );
+        if (name === "forest") {
+          shoulder.set(side * 0.212, 1.435, 0.06);
+          elbow.set(side * 0.364, 1.252, 0.067);
+          hand.set(side * 0.522, 1.131, -0.024);
+        }
+        if (name === "ranger") {
+          shoulder.set(side * 0.203, 1.49, 0);
+          elbow.set(side * 0.356, 1.195, 0.016);
+          hand.set(side * 0.485, 1.022, -0.098);
+        }
+        if (flat) {
+          const wide = name === "sentry" ? 0.89 : 0.81;
+          shoulder.set(side * 0.21, 1.45, 0);
+          elbow.set(side * 0.49, name === "militia" ? 1.36 : 1.442, 0);
+          hand.set(side * wide, name === "militia" ? 1.29 : 1.43, 0);
+        }
         const local = new V(x, y, z),
           down = new V(0, -1, 0);
         function segment(from, to, h) {
@@ -234,12 +309,23 @@ function tailor(scene, enemy, print) {
             .applyQuaternion(new T.Quaternion().setFromUnitVectors(axis, down))
             .add(new V(0.221 * side, h, 0));
         }
-        const f =
-          1 - T.MathUtils.smoothstep(y, elbow.y - 0.055, elbow.y + 0.055);
+        const f = flat
+          ? T.MathUtils.smoothstep(Math.abs(x), 0.44, 0.54)
+          : 1 - T.MathUtils.smoothstep(y, elbow.y - 0.055, elbow.y + 0.055);
         const aligned = segment(shoulder, elbow, 1.399).lerp(
           segment(elbow, hand, 1.109),
           f,
         );
+        const along = 1.109 - aligned.y;
+        if (f > 0.95 && arm > 0.9 && along > 0.155) {
+          const taper = T.MathUtils.smoothstep(along, 0.155, 0.248);
+          aligned.x = T.MathUtils.lerp(aligned.x, 0.221 * side, taper * 0.68);
+          aligned.z *= 1 - 0.71 * taper;
+          trim =
+            along > 0.263 ||
+            (name === "guard" && Math.abs(x) > 0.51) ||
+            (name === "ranger" && y < 1.05);
+        }
         local.lerp(aligned, arm);
         x = local.x;
         y = local.y;
@@ -272,8 +358,9 @@ function tailor(scene, enemy, print) {
         }
       }
       p.setXYZ(j, x, y, z);
-      ids.setXYZW(j, a, b, 0, 0);
-      weights.setXYZW(j, 1 - t, t, 0, 0);
+      cut.push(trim);
+      geo.attributes.skinIndex.setXYZW(j, a, b, 0, 0);
+      geo.attributes.skinWeight.setXYZW(j, 1 - t, t, 0, 0);
       armFlags.push(arm > 0.5);
       cloth.push(
         /Type_II|Material7[56]_/.test(mat.name)
@@ -296,6 +383,13 @@ function tailor(scene, enemy, print) {
       const a = idx[j],
         b = idx[j + 1],
         c = idx[j + 2];
+      if (cut[a] || cut[b] || cut[c]) continue;
+      if (
+        (armFlags[a] || armFlags[b] || armFlags[c]) &&
+        !(armFlags[a] && armFlags[b] && armFlags[c]) &&
+        Math.min(p.getY(a), p.getY(b), p.getY(c)) < 1.28
+      )
+        continue;
       (armFlags[a] && armFlags[b] && armFlags[c] ? sleeve : body).push(a, b, c);
     }
     mat.onBeforeCompile = (s) => {
@@ -326,8 +420,9 @@ function tailor(scene, enemy, print) {
   });
   return pieces;
 }
-export function skinOperator(rig, enemy) {
-  const pieces = uniforms[+enemy];
+export function skinOperator(rig, enemy, variant) {
+  rig.variant = variant || (enemy ? "guard" : "scout");
+  const pieces = uniforms[rig.variant];
   if (!pieces) return;
   rig.root.updateMatrixWorld(true);
   const skeleton = new T.Skeleton([
