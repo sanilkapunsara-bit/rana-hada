@@ -1211,3 +1211,41 @@ body:has(dialog[open][data-panel="inventory"]) #hud {
 [data-panel="inventory"] #body button.medUse {
   height: 4.78vh;
 }
+
+#rainfall,
+#menu::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+#menu::before {
+  content: "";
+  background:
+    linear-gradient(
+      0deg,
+      #030909bb,
+      transparent 20%,
+      transparent 83%,
+      #03090855
+    ),
+    linear-gradient(90deg, #03080673, transparent 68%);
+}
+#menu {
+  isolation: isolate;
+}
+#rainfall {
+  z-index: -1;
+}
+[data-panel="missions"] #body button {
+  justify-content: space-between;
+  padding-inline: 18px;
+  text-align: left;
+}
+[data-panel="missions"] button:disabled {
+  opacity: 0.55;
+}
+[data-panel="missions"] button:lang(si) {
+  font-size: 14px;
+}

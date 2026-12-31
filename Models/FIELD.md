@@ -14,3 +14,16 @@ Models supplied by the project owner. Converted to GLB variants with reduced tex
 - mp5.glb — [НК МР5А3 Game ready](https://sketchfab.com/3d-models/53-game-ready-25c2dac7d675420a9511e040f2a8e462) by tnnv (https://sketchfab.com/tnnv) · CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
 - uzi.glb — [UZI](https://sketchfab.com/3d-models/uzi-6d997976cf5845b48c6e8b7495b3551b) by Gintoki1234 (https://sketchfab.com/Gintoki1234) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 - guard.glb — [Russian Soldier](https://sketchfab.com/3d-models/russian-soldier-5b80f94ef8ab422590185950f5ea029a) by mamont nikita (https://sketchfab.com/mamontnikita62) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+## Gamunu and patrol roster
+
+User-supplied models adapted for the web game. Geometry and textures were compressed, individual props and foliage removed, and the characters re-rigged. Original model terms apply.
+
+- ranger.glb — [Military tactical suit (LowPolyGameReady)](https://sketchfab.com/3d-models/military-tactical-suit-lowpolygameready-ef698ce36b1545a78ce592dd3db4c7ed) by DanlyVostok (https://sketchfab.com/1799danly) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- ghillie.glb — [Full Ghillie Suits](https://sketchfab.com/3d-models/full-ghillie-suits-d9120c3d7bcd478a9af85143ffd27ebf) by darlak97 (https://sketchfab.com/darlak97) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- forest.glb — [Forest soldier (outdated)](https://sketchfab.com/3d-models/forest-soldier-outdated-b265975196394070837366de9a0ddb7c) by buh (https://sketchfab.com/buh-late) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- gamunu.glb — [Military Base #2 - Truck Masters India Simulator](https://sketchfab.com/3d-models/military-base-2-truck-masters-india-simulator-b32496d902194bc48a6485282f1cb5a7) by Villanueva-Jonatan-32621 (https://sketchfab.com/vj32621) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- sentry.glb — [Black Squad Soldier Character](https://sketchfab.com/3d-models/black-squad-soldier-character-e17894c7fee143c4a72debd599f47b34) by goaldam.ron (https://sketchfab.com/goaldam.ron) · SKETCHFAB Standard (https://sketchfab.com/licenses)
+- militia.glb — [Tactical Soldier Model Textured](https://sketchfab.com/3d-models/tactical-soldier-model-textured-b4a734c23d3e42d5a7b64849a0b9ecb2) by Hady (https://sketchfab.com/hadysalam) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+The supplied animation pack contains three FBX clips and seven Biped motions. Retargeted pose samples drive locomotion, prone aim, recoil, vaults and four fall variants.

@@ -166,10 +166,11 @@ export function inventory(game, box, redraw, resume, pretty) {
         button = node(supplies, "button", "medUse");
       node(button, "span", "", "✚   " + (si ? def.si : def.title) + "  × " + n);
       node(button, "span", "", (si ? "භාවිතය" : "Use") + "  +" + def.heal);
-      button.disabled = game.player.hp >= 100 || game.player.hp <= 0;
+      button.disabled =
+        !!game.player.busy || game.player.hp >= 100 || game.player.hp <= 0;
       button.onclick = () => {
-        c.useMed(j);
-        redraw();
+        if (c.useMed(j)) resume();
+        else redraw();
       };
     });
   }

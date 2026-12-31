@@ -1,5 +1,6 @@
-import { inventory } from "./pack.js?v=6";
-import { menuMusic } from "./theme.js?v=6";
+import "./rainfall.js?v=7";
+import { inventory } from "./pack.js?v=7";
+import { menuMusic } from "./theme.js?v=7";
 const $ = (id) => document.getElementById(id),
   dialog = document.querySelector("dialog"),
   canvas = $("view"),
@@ -77,6 +78,8 @@ const cfg = {
   lang: "en",
   quality: 1,
   music: 0.5,
+  voice: 1,
+  sfx: 1,
   bloom: true,
   shafts: true,
   reflections: true,
@@ -174,6 +177,7 @@ const siLabels = {
   slot6: "අත් බෝම්බය",
   inventory: "බඩු මල්ල",
   pause: "විරාමය",
+  missions: "මෙහෙයුම්",
   map: "උපාය සිතියම",
   perspective: "දසුන මාරු කරන්න",
 };
@@ -284,12 +288,14 @@ function panel(type) {
         settings: "සැකසුම්",
         controls: "පාලනය",
         pause: "විරාමය",
+        missions: "මෙහෙයුම්",
         inventory: "බඩු මල්ල",
       }[type]
     : {
         settings: "Settings",
         controls: "Controls",
         pause: "Paused",
+        missions: "Missions",
         inventory: "Inventory",
       }[type];
   if (!dialog.open) dialog.showModal();
@@ -304,11 +310,41 @@ function panel(type) {
     button(si ? "නැවත ක්‍රීඩා කරන්න" : "Resume", resume).className = "primary";
 
     button(si ? "පාලනය" : "Controls", () => panel("controls"));
-    button(si ? "සැකසුම්" : "Settings", () => panel("settings"));
+    button(si ? "මෙහෙයුම්" : "Missions", () => panel("missions"));
+    button(si ? "මෙහෙයුම යළි අරඹන්න" : "Restart mission", () =>
+      game.replay(game.currentMission),
+    );
+    button(si ? "දර්ශන සහ ශබ්ද" : "Graphics & sound", () => panel("settings"));
     button(si ? "සුරකා මෙනුවට යන්න" : "Save & exit to menu", () => {
       game.save();
       location.reload();
     });
+  }
+  if (type === "missions") {
+    for (const [id, en, title] of [
+      ["training", "Gamunu training", "ගැමුණු පුහුණුව"],
+      ["solo", "Silent Canopy · Solo", "නිහඬ වියන · තනි"],
+      ["dawn", "Silent Dawn · Squad", "නිහඬ උදාව · කණ්ඩායම"],
+    ]) {
+      const done = game.completed[id],
+        current = id === game.currentMission;
+      const status = done
+        ? si
+          ? "✓ සම්පූර්ණයි · නැවත"
+          : "✓ Completed · Replay"
+        : current
+          ? si
+            ? "යළි අරඹන්න"
+            : "Restart"
+          : si
+            ? "අවසන් කර නැත"
+            : "Incomplete";
+      const b = button((si ? title : en) + "   /   " + status, () =>
+        game.replay(id),
+      );
+      b.disabled = !done && !current;
+      b.dataset.mission = id;
+    }
   }
   if (type === "inventory")
     inventory(game, box, () => panel("inventory"), resume, pretty);
@@ -337,9 +373,11 @@ function panel(type) {
   }
   if (type === "settings") {
     box.innerHTML =
-      '<label>Menu music <output></output><input id="music" type="range" min="0" max="1" step=".01"></label><label>Graphics<select id="quality"><option>Low</option><option>Medium</option><option>High</option></select></label><label>Mouse sensitivity <output></output><input id="mouse" type="range" min=".2" max="3" step=".1"></label><label>Camera distance <output></output><input id="dist" type="range" min="1.8" max="6" step=".1"></label><label>Water reflections<input id="reflections" type="checkbox"></label><label>Emissive bloom<input id="bloom" type="checkbox"></label><label>Volumetric sunlight<input id="shafts" type="checkbox"></label><label>Color grading<select id="grade"><option>Neutral</option><option>Highlands</option><option>Cool</option></select></label><label>FPS counter<input id="fps" type="checkbox"></label><label>Mute audio<input id="muted" type="checkbox"></label>';
+      '<label>Menu music <output></output><input id="music" type="range" min="0" max="1" step=".01"></label><label>Effects <output></output><input id="sfx" type="range" min="0" max="1" step=".01"></label><label>Radio voices <output></output><input id="voice" type="range" min="0" max="1" step=".01"></label><label>Graphics<select id="quality"><option>Low</option><option>Medium</option><option>High</option></select></label><label>Mouse sensitivity <output></output><input id="mouse" type="range" min=".2" max="3" step=".1"></label><label>Camera distance <output></output><input id="dist" type="range" min="1.8" max="6" step=".1"></label><label>Water reflections<input id="reflections" type="checkbox"></label><label>Emissive bloom<input id="bloom" type="checkbox"></label><label>Volumetric sunlight<input id="shafts" type="checkbox"></label><label>Color grading<select id="grade"><option>Neutral</option><option>Highlands</option><option>Cool</option></select></label><label>FPS counter<input id="fps" type="checkbox"></label><label>Mute audio<input id="muted" type="checkbox"></label>';
     const titles = {
       music: "මෙනු සංගීතය",
+      sfx: "ශබ්ද ප්‍රයෝග",
+      voice: "ගුවන් විදුලි හඬ",
       quality: "දර්ශන තත්ත්වය",
       mouse: "මූසික සංවේදීතාව",
       dist: "කැමරා දුර",
@@ -357,6 +395,8 @@ function panel(type) {
       "fps",
       "muted",
       "music",
+      "sfx",
+      "voice",
       "bloom",
       "shafts",
       "reflections",
@@ -401,9 +441,11 @@ function panel(type) {
             cfg.quality === 0 ? "Requires Medium or High graphics" : "";
         }
         if (out)
-          out.value =
-            id === "music" ? Math.round(cfg[id] * 100) + "%" : cfg[id];
+          out.value = ["music", "sfx", "voice"].includes(id)
+            ? Math.round(cfg[id] * 100) + "%"
+            : cfg[id];
         if (id === "music") music.update();
+        game?.sound.setLevels(cfg);
         write("cfg", cfg);
         if (id === "muted" && !active) sound();
       };
@@ -537,7 +579,7 @@ $("play").onclick = async () => {
       "WebGL 2, WebAssembly and mouse capture required. Enable hardware acceleration in a supported desktop browser.",
     );
   busy = true;
-  music.stop();
+  music.update();
   $("actions").hidden = aside.hidden = true;
   $("loading").hidden = false;
   lock();
@@ -554,7 +596,7 @@ $("play").onclick = async () => {
       return r;
     };
     const [{ Game }, wasm, defs] = await Promise.all([
-      import("../Build/game.js?v=6"),
+      import("../Build/game.js?v=7"),
       read("./Build/island.wasm").then((r) => r.arrayBuffer()),
       read("./StreamingAssets/weapons.json").then((r) => r.json()),
     ]);
@@ -579,6 +621,7 @@ $("play").onclick = async () => {
     await progress(100, "Ready");
     if (new URLSearchParams(location.search).has("test"))
       window.testGame = game;
+    music.stop();
     resume();
     game.start();
     if (document.hidden || !document.hasFocus()) pause();
@@ -595,3 +638,11 @@ $("play").onclick = async () => {
     );
   }
 };
+
+try {
+  const key = "ranaReplay" + location.pathname;
+  if (sessionStorage.getItem(key)) {
+    sessionStorage.removeItem(key);
+    $("play").click();
+  }
+} catch {}
